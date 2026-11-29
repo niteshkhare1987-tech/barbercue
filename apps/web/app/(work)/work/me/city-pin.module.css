@@ -1,0 +1,91 @@
+/* City autocomplete + PIN helper on the FastQue Work profile form. Theme tokens only. */
+
+.combo {
+  position: relative;
+}
+
+.list {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bc-surface, #fff);
+  border: 1px solid var(--bc-border);
+  border-radius: var(--bc-radius-sm);
+  box-shadow: var(--bc-shadow-lg);
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.option {
+  padding: 9px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 400;
+  color: var(--bc-ink);
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.optionActive {
+  background: var(--bc-surface-tint);
+  outline: 1px solid var(--bc-border);
+}
+
+.optionState {
+  color: var(--bc-muted);
+  font-size: var(--bc-text-xs);
+  white-space: nowrap;
+}
+
+.note {
+  font-weight: 400;
+  font-size: var(--bc-text-xs);
+  color: var(--bc-muted);
+}
+
+.warn {
+  font-weight: 500;
+  font-size: var(--bc-text-xs);
+  color: var(--bc-ink);
+  background: var(--bc-surface-tint);
+  border-left: 3px solid var(--bc-gold, #c8a24a);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+.invalid {
+  font-weight: 500;
+  font-size: var(--bc-text-xs);
+  color: var(--bc-accent);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.chip {
+  font: inherit;
+  font-size: var(--bc-text-xs);
+  font-weight: 600;
+  color: var(--bc-ink);
+  background: var(--bc-surface, #fff);
+  border: 1px solid var(--bc-border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.chip:hover,
+.chip:focus-visible {
+  background: var(--bc-surface-tint);
+}

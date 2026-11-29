@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { WORKER_TYPE_LABELS, WorkerType, type WorkerProfileDto } from "@barbercue/shared";
 import { errorText, workSend } from "../../../../lib/work";
+import { CityPinFields, isAcceptedCity } from "./CityPinFields";
 import styles from "../work.module.css";
 
 const split = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
@@ -35,6 +36,10 @@ export function WorkerProfileForm({ initial, onSaved }: { initial: WorkerProfile
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!isAcceptedCity(form.city, initial?.city)) {
+      setError("Pick your city from the list.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -106,10 +111,13 @@ export function WorkerProfileForm({ initial, onSaved }: { initial: WorkerProfile
           <span className={styles.pgLegendNum}>2</span> Where you’ll work
         </legend>
         <div className={styles.formGrid}>
-          <label className={styles.field}>
-            City
-            <input required value={form.city} onChange={(e) => set("city", e.target.value)} placeholder="e.g. Greater Noida" />
-          </label>
+          <CityPinFields
+            city={form.city}
+            onCity={(v) => set("city", v)}
+            locality={form.locality}
+            onArea={(v) => set("locality", v)}
+            savedCity={initial?.city}
+          />
           <label className={styles.field}>
             Area / locality (optional)
             <input value={form.locality} onChange={(e) => set("locality", e.target.value)} placeholder="e.g. Knowledge Park" />
