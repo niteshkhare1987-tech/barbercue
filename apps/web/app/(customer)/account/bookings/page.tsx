@@ -101,6 +101,8 @@ function Appointments() {
   const sort = (["newest", "oldest", "amountHigh", "amountLow"].includes(params.get("sort") ?? "") ? params.get("sort") : tab === "upcoming" ? "oldest" : "newest") as Sort;
 
   const [items, setItems] = useState<BookingDetailDto[] | null>(null);
+  // Bookings paid online in this visit keep showing their "Paid · receipt" confirmation.
+  const [paidNow, setPaidNow] = useState<ReadonlySet<string>>(new Set());
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -461,13 +463,16 @@ function Appointments() {
                   </p>
                 )}
 
-                {payLinksEnabled() && booking.status === "PENDING_PAYMENT" && (
+                {payLinksEnabled() && (booking.status === "PENDING_PAYMENT" || paidNow.has(booking.id)) && (
                   <div style={{ marginTop: 10 }}>
-                    <p className={styles.meta}>Pay the advance to confirm this booking.</p>
+                    {booking.status === "PENDING_PAYMENT" && <p className={styles.meta}>Pay the advance to confirm this booking.</p>}
                     <PayButton
                       input={{ purpose: "SALON_BOOKING", referenceId: booking.id, kind: "ADVANCE" }}
                       label="Pay advance online"
-                      onPaid={() => setItems((cur) => cur?.map((b) => (b.id === booking.id ? { ...b, status: "CONFIRMED" } : b)) ?? null)}
+                      onPaid={() => {
+                        setPaidNow((cur) => new Set(cur).add(booking.id));
+                        setItems((cur) => cur?.map((b) => (b.id === booking.id ? { ...b, status: "CONFIRMED" } : b)) ?? null);
+                      }}
                     />
                   </div>
                 )}
