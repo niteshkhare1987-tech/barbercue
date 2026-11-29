@@ -727,3 +727,91 @@
   outline: 2px solid var(--bc-accent);
   outline-offset: 3px;
 }
+
+/* ---------- Service search (booking service step) ---------- */
+
+.serviceSearch {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.serviceSearchLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.serviceSearchField {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.serviceSearchField input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 40px 12px 40px;
+  border-radius: var(--bc-radius-sm);
+  border: 1.5px solid var(--bc-border);
+  background: var(--tv-bg-ffffff, #ffffff);
+  color: var(--bc-ink);
+  font: inherit;
+  font-size: 16px; /* 16px keeps iOS from zooming into the field */
+}
+
+.serviceSearchField input::placeholder {
+  color: var(--bc-muted);
+}
+
+.serviceSearchField input:focus {
+  outline: none;
+  border-color: var(--bc-accent);
+  box-shadow: var(--bc-shadow-sm);
+}
+
+/* The browser's own clear button would duplicate ours. */
+.serviceSearchField input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.serviceSearchIcon {
+  position: absolute;
+  left: 14px;
+  color: var(--bc-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+.serviceSearchClear {
+  position: absolute;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bc-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.serviceSearchClear:hover,
+.serviceSearchClear:focus-visible {
+  color: var(--bc-ink);
+}
+
+.serviceSearchReset {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--bc-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

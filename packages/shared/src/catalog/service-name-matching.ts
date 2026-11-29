@@ -384,3 +384,48 @@ export function suggestServiceGroups(query: string): ServiceNameGroup[] {
   }
   return [...(resolved ? [resolved] : []), ...byLabel, ...others];
 }
+
+/** What a booking page needs to rank a salon's own services against typed text. */
+export interface SearchableService {
+  name: string;
+  category?: string | null;
+  subcategory?: string | null;
+}
+
+/**
+ * A salon's services that answer what the customer is typing, best match first (ties keep the menu's
+ * own order). Empty text returns the list unchanged. Works from the first letter:
+ * 1. a word of the name starts with every typed word ("ma" -> Manicure, Head Massage; "back wax" ->
+ *    Back Full Wax);
+ * 2. from 3 letters, the name contains the text, ignoring case, spaces and punctuation ("haircut" ->
+ *    Hair Cut) — 1-2 letters only match the start of a word ("ma" is not "Normal");
+ * 3. the service is what the text means — synonyms, Hinglish/Hindi, small typos, partial words
+ *    ("champi" -> Head Massage; "baal" -> Haircut; "facail" -> Glow Facial);
+ * 4. its category or subcategory matches ("nails" -> every nail service).
+ */
+export function searchSalonServices<T extends SearchableService>(services: readonly T[], query: string): T[] {
+  const words = keyWords(query);
+  if (!words.length) return [...services];
+  const compact = words.join('');
+  const meaning = compact.length >= 3 ? expandServiceSearchForResults(query) : null;
+  const scored: Array<{ service: T; score: number; index: number }> = [];
+  services.forEach((service, index) => {
+    const nameWords = keyWords(service.name);
+    const nameCompact = nameWords.join('');
+    let score = 0;
+    if (words.every((w) => nameWords.some((nw) => nw.startsWith(w)))) score = nameCompact.startsWith(compact) ? 4 : 3.5;
+    else if (compact.length >= 3 && nameCompact.includes(compact)) score = 3;
+    else if (meaning && serviceNameMatches(meaning, service.name)) score = 2;
+    else {
+      const where = compactKey([service.category, service.subcategory].filter(Boolean).join(' '));
+      if (
+        where &&
+        ((compact.length >= 3 && where.includes(compact)) ||
+          words.every((w) => keyWords(where).some((k) => k.startsWith(w))))
+      )
+        score = 1;
+    }
+    if (score > 0) scored.push({ service, score, index });
+  });
+  return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((entry) => entry.service);
+}

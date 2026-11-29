@@ -1,5 +1,6 @@
 "use client";
 
+import { useId, useMemo, useState } from "react";
 import type { ServiceDto } from "@barbercue/shared";
 import {
   computePercentageDiscountPaise,
@@ -7,6 +8,7 @@ import {
   MAX_SERVICES_PER_BOOKING,
   numberToPaise,
   paiseToRupees,
+  searchSalonServices,
 } from "@barbercue/shared";
 import { Button } from "../ui/Button";
 import styles from "./booking.module.css";
@@ -44,6 +46,12 @@ export function ServiceStep({
   const discount = computePercentageDiscountPaise(subtotal, onlineBookingDiscountPercent);
   const money = (amount: number) => formatMoney(amount, currency, countryCode);
   const atLimit = selected.length >= maxServices;
+  // Search the salon's own menu as the customer types (names, synonyms, Hinglish, small typos,
+  // categories). Selected services stay in the cart even when the search hides them from the list.
+  const [query, setQuery] = useState("");
+  const searchId = useId();
+  const shown = useMemo(() => searchSalonServices(services, query), [services, query]);
+  const searching = query.trim().length > 0;
 
   return (
     <section className={showStepNumber ? [styles.serviceStep, styles.stepCard].join(" ") : styles.serviceStep}>
@@ -53,8 +61,44 @@ export function ServiceStep({
       </h2>
       <div className={styles.serviceCartLayout}>
         <div className={styles.serviceList}>
+          {services.length > 0 && (
+            <div className={styles.serviceSearch} role="search">
+              <label htmlFor={searchId} className={styles.serviceSearchLabel}>Search services</label>
+              <div className={styles.serviceSearchField}>
+                <span className={styles.serviceSearchIcon} aria-hidden="true">⌕</span>
+                <input
+                  id={searchId}
+                  type="search"
+                  value={query}
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Type a service — e.g. hair, facial, wax"
+                  aria-describedby={`${searchId}-count`}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && query) {
+                      event.preventDefault();
+                      setQuery("");
+                    }
+                  }}
+                />
+                {searching && (
+                  <button type="button" className={styles.serviceSearchClear} aria-label="Clear search" onClick={() => setQuery("")}>×</button>
+                )}
+              </div>
+              <p id={`${searchId}-count`} className={styles.optionMeta} aria-live="polite">
+                {searching ? `${shown.length} of ${services.length} services` : `${services.length} services`}
+              </p>
+            </div>
+          )}
           {services.length === 0 && <p className={styles.optionMeta}>No services available.</p>}
-          {services.map((service) => {
+          {searching && shown.length === 0 && (
+            <p className={styles.optionMeta}>
+              No services match “{query.trim()}”.{" "}
+              <button type="button" className={styles.serviceSearchReset} onClick={() => setQuery("")}>Show all services</button>
+            </p>
+          )}
+          {shown.map((service) => {
             const isSelected = selectedServiceIds.includes(service.id);
             return (
               <button
