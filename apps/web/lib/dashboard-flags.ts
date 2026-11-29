@@ -48,3 +48,15 @@ export function growthAiLinksEnabled(env: string | undefined = process.env.NEXT_
 export const MAP_TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const MAP_TILE_ATTRIBUTION =
   process.env.NEXT_PUBLIC_MAP_TILE_ATTRIBUTION ?? '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+/** FastQue Pay (online payments) entry points: customer Payments, booking "Pay advance", owner online
+ *  payments panel, admin Online Payments. Keep OFF until the backend runs with PAY_ENABLED=true. */
+export function payLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_PAY_ENABLED): boolean {
+  return env === "true";
+}
+
+/** Public policy pages written for payment-gateway activation (terms, cancellation & refunds,
+ *  shipping). OFF until the business has reviewed the text and supplied the missing company details. */
+export function policyPagesEnabled(env: string | undefined = process.env.NEXT_PUBLIC_POLICY_PAGES_ENABLED): boolean {
+  return env === "true";
+}

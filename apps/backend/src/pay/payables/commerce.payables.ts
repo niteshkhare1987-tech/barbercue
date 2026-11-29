@@ -40,6 +40,12 @@ export class ShopOrderPayable implements PayableResolver {
     return claimed.count === 1 ? { ok: true } : { ok: false, reason: 'The order was cancelled or already paid.' };
   }
 
+  async voided(intent: PayableIntent) {
+    const o = await this.prisma.shopOrder.findUnique({ where: { id: intent.referenceId }, select: { status: true } });
+    if (o && (o.status === 'CANCELLED' || o.status === 'EXPIRED')) return { auto: true, reason: `The order was ${o.status.toLowerCase()} after payment.` };
+    return null;
+  }
+
   async onRefunded(tx: Tx, intent: PayableIntent, _r: unknown, totalRefundedPaise: number): Promise<void> {
     if (totalRefundedPaise >= intent.amountPaise)
       await tx.shopOrder.updateMany({ where: { id: intent.referenceId, paymentStatus: 'PAID_ONLINE' }, data: { paymentStatus: 'REFUNDED' } });
@@ -73,6 +79,13 @@ export class CommerceOrderPayable implements PayableResolver {
       data: { paymentMethod: 'ONLINE', paymentStatus: 'PAID_ONLINE' },
     });
     return claimed.count === 1 ? { ok: true } : { ok: false, reason: 'The order was cancelled, shipped or already paid.' };
+  }
+
+  async voided(intent: PayableIntent) {
+    const o = await this.prisma.commerceOrder.findUnique({ where: { id: intent.referenceId }, select: { status: true } });
+    if (o && ['CANCELLED', 'DELIVERY_FAILED', 'RETURN_TO_ORIGIN'].includes(o.status))
+      return { auto: true, reason: `The order was ${o.status.toLowerCase().replace(/_/g, ' ')} after payment.` };
+    return null;
   }
 
   async onRefunded(tx: Tx, intent: PayableIntent, _r: unknown, totalRefundedPaise: number): Promise<void> {
@@ -128,6 +141,23 @@ export class HomeBookingPayable implements PayableResolver {
       data: { paymentStatus: HomePaymentStatus.CONFIRMED },
     });
     return claimed.count === 1 ? { ok: true } : { ok: false, reason: 'The home booking was cancelled or already paid.' };
+  }
+
+  async voided(intent: PayableIntent) {
+    const b = await this.prisma.homeBooking.findUnique({ where: { id: intent.referenceId }, select: { status: true } });
+    if (!b) return null;
+    const businessSide: HomeBookingStatus[] = [
+      HomeBookingStatus.CANCELLED_BY_PROFESSIONAL,
+      HomeBookingStatus.CANCELLED_BY_SALON,
+      HomeBookingStatus.CANCELLED_BY_PLATFORM,
+      HomeBookingStatus.NO_PROFESSIONAL,
+      HomeBookingStatus.PROFESSIONAL_NO_SHOW,
+      HomeBookingStatus.EXPIRED,
+    ];
+    if (businessSide.includes(b.status)) return { auto: true, reason: `Home booking ${b.status.toLowerCase().replace(/_/g, ' ')} after payment.` };
+    // Customer cancellations follow the cancellation terms, so a person reviews the refund.
+    if (b.status === HomeBookingStatus.CANCELLED_BY_CUSTOMER) return { auto: false, reason: 'Customer cancelled after payment.' };
+    return null;
   }
 
   async onRefunded(tx: Tx, intent: PayableIntent): Promise<void> {

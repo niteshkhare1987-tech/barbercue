@@ -1,0 +1,89 @@
+.payBox {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  max-width: 100%;
+}
+
+.simulator {
+  border: 1px dashed var(--color-warning, #b7791f);
+  background: var(--color-warning-bg, rgba(241, 199, 123, 0.14));
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  max-width: 420px;
+}
+
+.simTitle {
+  margin: 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.simNote {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+
+.amount {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.discount {
+  font-size: 0.8rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.receipt {
+  max-width: 640px;
+  margin: 0 auto;
+  display: grid;
+  gap: 12px;
+}
+
+.receiptRows {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.receiptRows dt {
+  opacity: 0.7;
+}
+
+.receiptRows dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.tableWrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.testBadge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(241, 199, 123, 0.3);
+}
+
+@media print {
+  .noPrint {
+    display: none !important;
+  }
+}

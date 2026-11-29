@@ -7,6 +7,7 @@ import { configuredPayProvider, payAutoRefundOnFulfilmentFailure, payEnabled } f
 import { PayIntentsService } from './pay-intents.service';
 import { PayRefundsService } from './pay-refunds.service';
 import { PayRouteService } from './pay-route.service';
+import { PAYABLE_RESOLVERS, type PayableResolver } from './payables/payable';
 
 type Item = { intentId: string | null; kind: string; detail: string };
 
@@ -35,7 +36,12 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
     private readonly refunds: PayRefundsService,
     private readonly route: PayRouteService,
     @Inject(PAY_GATEWAY) private readonly gateway: PayGateway,
-  ) {}
+    @Inject(PAYABLE_RESOLVERS) resolverList: PayableResolver[],
+  ) {
+    this.resolvers = new Map(resolverList.map((x) => [x.purpose, x]));
+  }
+
+  private readonly resolvers: Map<string, PayableResolver>;
 
   onModuleInit(): void {
     const seconds = Number(process.env.PAY_RECONCILE_INTERVAL_SECONDS ?? 300);
@@ -121,6 +127,28 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
             .catch(() => null);
           if (r) await this.refunds.execute(r.id);
         }
+      }
+
+      // 3b. Paid and delivered, then cancelled on the business side (or by the customer): refund.
+      const fulfilled = await this.prisma.payIntent.findMany({
+        where: {
+          status: PayIntentStatus.PAID,
+          fulfilment: PayFulfilment.FULFILLED,
+          purpose: { in: ['SHOP_ORDER', 'COMMERCE_ORDER', 'HOME_BOOKING'] },
+          paidAt: { gt: new Date(Date.now() - 180 * 86_400_000) },
+          refunds: { none: { status: { notIn: [PayRefundStatus.REJECTED, PayRefundStatus.FAILED] } } },
+        },
+        take: 200,
+      });
+      for (const i of fulfilled) {
+        const v = await this.resolvers.get(i.purpose)?.voided?.(i);
+        if (!v) continue;
+        checked++;
+        const r = await this.refunds
+          .createRefund(i.id, { reason: 'CANCELLED_BY_BUSINESS', note: v.reason, requestedById: null, autoApprove: v.auto })
+          .catch(() => null);
+        if (r && v.auto) await this.refunds.execute(r.id);
+        items.push({ intentId: i.id, kind: v.auto ? 'CANCELLED_AFTER_PAYMENT_REFUNDED' : 'CANCELLED_AFTER_PAYMENT_REVIEW', detail: v.reason });
       }
 
       // 4. Route transfers.

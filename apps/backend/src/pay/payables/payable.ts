@@ -41,6 +41,11 @@ export interface PayableResolver {
     alreadyPaidPaise: number,
   ): Promise<PayableQuote>;
   fulfil(tx: Tx, intent: PayableIntent, payment: { providerPaymentId: string; method: string | null }): Promise<FulfilResult>;
+  /**
+   * For reconciliation: was the paid, fulfilled item later cancelled? `auto` = refund without
+   * review (cancelled by the business/platform or expired); otherwise a refund request for review.
+   */
+  voided?(intent: PayableIntent): Promise<null | { auto: boolean; reason: string }>;
   /** After a refund is processed. `totalRefundedPaise` includes this refund. */
   onRefunded?(tx: Tx, intent: PayableIntent, refund: { id: string; amountPaise: number }, totalRefundedPaise: number): Promise<void>;
 }

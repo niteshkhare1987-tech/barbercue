@@ -1,6 +1,7 @@
 import { Role } from "@barbercue/shared";
 import type { IconName } from "../../owner/icons";
 import { canOpenAdminPath } from "../../../lib/admin-route-access";
+import { payLinksEnabled } from "../../../lib/dashboard-flags";
 import { connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
 import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
 
@@ -198,6 +199,13 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
     : []),
 
   { id: "finance-overview", label: "Overview", group: "FINANCE", href: "/dashboard/admin/finance", status: "live" },
+  ...(payLinksEnabled()
+    ? [
+        { id: "pay-overview", label: "Online Payments", group: "FINANCE" as const, href: "/dashboard/admin/payments", status: "live" as const },
+        { id: "pay-refunds", label: "Refund Approvals", group: "FINANCE" as const, href: "/dashboard/admin/payments", query: "tab=refunds", status: "live" as const },
+        { id: "pay-reconciliation", label: "Payment Reconciliation", group: "FINANCE" as const, href: "/dashboard/admin/payments", query: "tab=reconciliation", status: "live" as const },
+      ]
+    : []),
   { id: "finance-expenses", label: "Expenses", group: "FINANCE", href: "/dashboard/admin/finance", query: "tab=expenses", status: "live" },
   { id: "finance-funding", label: "Contributions & Funding", group: "FINANCE", href: "/dashboard/admin/finance", query: "tab=funding", status: "live" },
   { id: "finance-reimbursements", label: "Reimbursements", group: "FINANCE", href: "/dashboard/admin/finance", query: "tab=reimbursements", status: "live" },

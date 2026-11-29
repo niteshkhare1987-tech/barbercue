@@ -38,6 +38,8 @@ import { QueueStatusPanel } from "../../../../components/queue/QueueStatusPanel"
 import { QueueHistorySection } from "../../../../components/queue/QueueHistorySection";
 import { FavoriteButton } from "../../../../components/discovery/FavoriteButton";
 import { DashIcon } from "../../../../components/customer-dashboard/icons";
+import { PayButton } from "../../../../components/pay/PayButton";
+import { payLinksEnabled } from "../../../../lib/pay";
 import styles from "../../../../components/customer-dashboard/dash.module.css";
 
 type Tab = "upcoming" | "queue" | "completed" | "cancelled" | "all";
@@ -457,6 +459,17 @@ function Appointments() {
                       "Invoice not available — the shop hasn’t issued one for this visit."
                     )}
                   </p>
+                )}
+
+                {payLinksEnabled() && booking.status === "PENDING_PAYMENT" && (
+                  <div style={{ marginTop: 10 }}>
+                    <p className={styles.meta}>Pay the advance to confirm this booking.</p>
+                    <PayButton
+                      input={{ purpose: "SALON_BOOKING", referenceId: booking.id, kind: "ADVANCE" }}
+                      label="Pay advance online"
+                      onPaid={() => setItems((cur) => cur?.map((b) => (b.id === booking.id ? { ...b, status: "CONFIRMED" } : b)) ?? null)}
+                    />
+                  </div>
                 )}
 
                 <div className={styles.actions} style={{ marginTop: 10 }}>

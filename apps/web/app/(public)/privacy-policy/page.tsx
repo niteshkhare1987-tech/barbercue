@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CustomerShell } from "../../../components/layout/CustomerShell";
 import { absoluteUrl } from "../../../lib/seo";
+import { payLinksEnabled } from "../../../lib/dashboard-flags";
 import styles from "./privacy-policy.module.css";
 
 const TITLE = "Privacy Policy";
@@ -93,10 +94,24 @@ export default function PrivacyPolicyPage() {
                   payable amount, the salon QR and a generic UPI payment intent. FastQue Credits are promotional credits
                   recorded against an account and may affect the final amount returned by the booking service.
                 </p>
-                <p>
-                  FastQue is not a payment gateway. Opening a UPI app, scanning a QR or returning to FastQue does not
-                  make FastQue mark a payment as paid or verify settlement.
-                </p>
+                {payLinksEnabled() ? (
+                  <p>
+                    Opening a UPI app, scanning a salon&apos;s QR or returning to FastQue does not make FastQue mark a direct
+                    payment to a salon as paid or verify its settlement.
+                  </p>
+                ) : (
+                  <p>
+                    FastQue is not a payment gateway. Opening a UPI app, scanning a QR or returning to FastQue does not
+                    make FastQue mark a payment as paid or verify settlement.
+                  </p>
+                )}
+                {payLinksEnabled() && (
+                  <p>
+                    When you pay online through FastQue, the payment is processed by our payment partner Razorpay. FastQue
+                    receives the payment and order references, amount, status, the payment method type (for example UPI
+                    or card) and refund status. FastQue does not receive or store your card number, CVV, UPI PIN or OTP.
+                  </p>
+                )}
               </section>
               <section>
                 <h3>Photos and content you choose to provide</h3>
@@ -159,6 +174,12 @@ export default function PrivacyPolicyPage() {
                 <strong>Your UPI app and salon:</strong> when you use a UPI payment option, the payment is handled by the
                 UPI app and the salon&apos;s payment account. FastQue does not receive an automatic settlement confirmation.
               </li>
+              {payLinksEnabled() && (
+                <li>
+                  <strong>Razorpay:</strong> processes online payments, refunds and settlements made through FastQue and
+                  receives the payment details you enter in its checkout.
+                </li>
+              )}
             </ul>
             <p>
               FastQue does not state that an optional SMS, email, object-storage or AI provider is active unless it is
