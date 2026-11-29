@@ -1,5 +1,7 @@
 # BarberCue — Payments
 
+> **FastQue Pay (Dec 2026):** the central payment layer described here is now implemented as a separate, flag-gated module — see [docs/pay/README.md](docs/pay/README.md). The legacy `payments`/`refunds` tables below remain unused.
+
 Status: **V1 decisions finalized.**
 
 ## Provider
