@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { configuredPayProvider, payPurposeEnabled } from '../pay/pay-config';
 import {
   forwardRef,
   HttpStatus,
@@ -305,7 +306,13 @@ export class BookingsService {
     // payment QR; those bookings are confirmed normally and can be paid at the shop. A configured
     // QR only enables the prepayment path below — it is never a prerequisite for creating an
     // APP/WEB booking.
-    const hasOnlinePaymentSetup = Boolean(paymentPolicy?.paymentQrImageUrl);
+    // FastQue Pay (flag-gated, off by default): a salon that opted into gateway payments counts as
+    // having online payment set up, so its PARTIAL/FULL prepayment policy applies to bookings.
+    const hasOnlinePaymentSetup =
+      Boolean(paymentPolicy?.paymentQrImageUrl) ||
+      (Boolean(paymentPolicy?.gatewayEnabled) &&
+        payPurposeEnabled('SALON_BOOKING') &&
+        configuredPayProvider() !== 'none');
 
     // FastQue Credits / Wallet V1: the client-requested amount is never trusted as-is — it is only
     // ever an upper bound. The server independently computes the redemption cap from its own

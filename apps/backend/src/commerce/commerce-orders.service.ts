@@ -1212,7 +1212,16 @@ export class CommerceOrdersService {
     current: CommercePaymentStatus,
     due: number,
   ): Promise<void> {
-    if (['REFUND_PENDING', 'REFUNDED_OFFLINE'].includes(current)) return;
+    // Paid or refunded online through FastQue Pay: no cash-on-delivery bookkeeping applies.
+    if (
+      [
+        'REFUND_PENDING',
+        'REFUNDED_OFFLINE',
+        'PAID_ONLINE',
+        'REFUNDED_ONLINE',
+      ].includes(current)
+    )
+      return;
     const t = await this.codTotals(tx, orderId);
     const status: CommercePaymentStatus =
       t.settled + t.adjusted >= due

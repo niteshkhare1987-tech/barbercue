@@ -99,6 +99,9 @@ export const CommercePaymentStatus = {
   REFUND_PENDING: "REFUND_PENDING",
   REFUNDED_OFFLINE: "REFUNDED_OFFLINE",
   VOID: "VOID",
+  // FastQue Pay (flag-gated): paid online before delivery, and refunded through the gateway.
+  PAID_ONLINE: "PAID_ONLINE",
+  REFUNDED_ONLINE: "REFUNDED_ONLINE",
 } as const;
 export type CommercePaymentStatus = (typeof CommercePaymentStatus)[keyof typeof CommercePaymentStatus];
 export const COMMERCE_PAYMENT_LABEL: Record<CommercePaymentStatus, string> = {
@@ -110,6 +113,8 @@ export const COMMERCE_PAYMENT_LABEL: Record<CommercePaymentStatus, string> = {
   REFUND_PENDING: "Refund pending",
   REFUNDED_OFFLINE: "Refunded",
   VOID: "Nothing to pay",
+  PAID_ONLINE: "Paid online",
+  REFUNDED_ONLINE: "Refunded online",
 };
 
 export const COMMERCE_RETURN_REASONS = ["WRONG_PRODUCT", "DAMAGED", "MISSING", "EXPIRED", "DEFECTIVE", "OTHER"] as const;

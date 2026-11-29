@@ -16,7 +16,11 @@ import {
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: FastQue Pay verifies provider webhook signatures over the exact bytes received
+  // (req.rawBody); JSON parsing for every route is unchanged.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
 
   // Negotiate ordinary HTTP response compression from the client's real Accept-Encoding header.
   // Runtime support is capability-detected so older local Node versions cannot break startup:

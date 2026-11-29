@@ -573,7 +573,13 @@ export class ShopOrderService {
             ...(input.to === 'ACCEPTED' ? { acceptedAt: now } : {}),
             ...(input.to === 'READY_FOR_PICKUP' ? { readyAt: now } : {}),
             ...(input.to === 'COMPLETED'
-              ? { completedAt: now, paymentStatus: 'PAID_AT_SALON' }
+              ? {
+                  completedAt: now,
+                  // An order already paid online (FastQue Pay) keeps PAID_ONLINE.
+                  ...(order.paymentMethod === 'PAY_AT_SALON'
+                    ? { paymentStatus: 'PAID_AT_SALON' as const }
+                    : {}),
+                }
               : {}),
             ...(input.to === 'CANCELLED' || input.to === 'EXPIRED'
               ? {

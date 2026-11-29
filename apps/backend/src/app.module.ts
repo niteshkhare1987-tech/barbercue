@@ -48,6 +48,7 @@ import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
 import { WorkModule } from './work/work.module';
 import { HomeModule } from './home/home.module';
 import { ConnectModule } from './connect/connect.module';
+import { PayModule } from './pay/pay.module';
 import { ProfessionalCommitmentsModule } from './common/professional-commitments/professional-commitments.module';
 
 @Module({
@@ -114,6 +115,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     // FastQue Home (home/*, admin/home/*, dashboard/salons/:id/home/*; off unless FASTQUE_HOME_ENABLED=true).
     HomeModule,
     ConnectModule,
+    // FastQue Pay: central payments (Razorpay test mode only), off unless PAY_ENABLED=true.
+    PayModule,
     // Feature modules (staff/chair roster CRUD, payments, admin) are added in later phases per
     // PROJECT_STRUCTURE.md.
   ],
