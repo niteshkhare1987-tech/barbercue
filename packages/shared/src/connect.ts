@@ -238,7 +238,7 @@ export const connectSendSchema = z
     /** Salon staff sending an AI draft they reviewed. */
     fromSuggestionId: z.string().uuid().optional(),
   })
-  .refine((v) => !!v.body || (v.attachmentIds?.length ?? 0) > 0, { message: "Type a message or attach a file." });
+  .refine((v) => !!v.body || !!v.templateKey || (v.attachmentIds?.length ?? 0) > 0, { message: "Type a message or attach a file." });
 export type ConnectSendInput = z.infer<typeof connectSendSchema>;
 
 export const connectEditSchema = z.object({ body: text(4000) });

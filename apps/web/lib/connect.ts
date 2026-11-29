@@ -24,7 +24,10 @@ export function connectUpload(conversationId: string, file: Blob, name: string):
 }
 
 export function connectErrorText(err: unknown): string {
-  if (err instanceof ApiError) return err.message;
+  if (err instanceof ApiError) {
+    const issues = (err.details as { issues?: { message: string }[] } | undefined)?.issues;
+    return issues?.length ? issues.map((i) => i.message).join(" · ") : err.message;
+  }
   if (typeof navigator !== "undefined" && !navigator.onLine) return "You are offline. The message will be sent when you are back online.";
   return "Something went wrong. Please try again.";
 }

@@ -125,6 +125,11 @@ export class ConnectMessagesService {
       ? CONNECT_TEMPLATES.find((t) => t.key === input.templateKey)
       : undefined;
     const body = (input.body ?? template?.text ?? '').trim() || null;
+    if (!body && !(input.attachmentIds?.length ?? 0))
+      throw connectError(
+        'CONNECT_EMPTY_MESSAGE',
+        'Type a message or attach a file.',
+      );
     if (body && body.length > cfg.limits.maxMessageChars)
       throw connectError(
         'CONNECT_TOO_LONG',

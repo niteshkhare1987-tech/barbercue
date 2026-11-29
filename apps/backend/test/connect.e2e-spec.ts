@@ -383,6 +383,25 @@ maybe('FastQue Connect (real AppModule, disposable PostgreSQL)', () => {
     ).body.messages.find((m: { id: string }) => m.id === a.body.id);
     expect(mine.status).toBe('read');
 
+    // Quick-reply chips send only a template key; the server fills in the text.
+    const chip = await api(
+      'post',
+      `connect/conversations/${ids.conv}/messages`,
+      'cust',
+      { clientMessageId: cm(), templateKey: 'parking' },
+    );
+    expect(chip.status).toBe(201);
+    expect(chip.body.body).toBe('Where can I park?');
+    expect(
+      (
+        await api(
+          'post',
+          `connect/conversations/${ids.conv}/messages`,
+          'cust',
+          { clientMessageId: cm(), templateKey: 'nope' },
+        )
+      ).status,
+    ).toBe(400);
     const reply = await send(
       'owner',
       ids.conv,
@@ -390,7 +409,7 @@ maybe('FastQue Connect (real AppModule, disposable PostgreSQL)', () => {
       { lastSeenSeq: last.seq },
     );
     expect(reply.status).toBe(201);
-    expect(reply.body.seq).toBe(last.seq + 1);
+    expect(reply.body.seq).toBe(last.seq + 2);
     const c = await db.connectConversation.findUniqueOrThrow({
       where: { id: ids.conv },
     });
@@ -852,6 +871,8 @@ maybe('FastQue Connect (real AppModule, disposable PostgreSQL)', () => {
         where: { conversationId: conv, body: 'How much is a haircut?' },
       })
     ).id;
+    // The cache outlives test runs on a reused database: start this check from an empty cache.
+    await db.connectTranslation.deleteMany({ where: { targetLang: 'hi' } });
     const t1 = await api(
       'post',
       `connect/conversations/${conv}/messages/${m}/translate`,
