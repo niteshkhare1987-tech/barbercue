@@ -8336,3 +8336,38 @@ model ConnectUserPrefs {
 
   @@map("connect_user_prefs")
 }
+
+/// Company Documents (admin portal): FastQue's own statutory and banking papers. One active document per
+/// box `type` (AOA, MOA, PAN, ...; enforced by a partial unique index in the migration), any number of
+/// "MISC" documents. Removing a document archives it (removedAt) and never deletes its stored files.
+model CompanyDocument {
+  id              String                   @id @default(uuid()) @db.Uuid
+  type            String                   @db.VarChar(40)
+  title           String?                  @db.VarChar(120)
+  createdByUserId String
+  createdAt       DateTime                 @default(now()) @db.Timestamptz(6)
+  removedAt       DateTime?                @db.Timestamptz(6)
+  removedByUserId String?
+  versions        CompanyDocumentVersion[]
+
+  @@index([type, removedAt])
+  @@map("company_documents")
+}
+
+/// One uploaded file of a company document. Replacing a document adds a version; versions are never deleted.
+model CompanyDocumentVersion {
+  id               String          @id @default(uuid()) @db.Uuid
+  documentId       String          @db.Uuid
+  document         CompanyDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  version          Int
+  fileName         String          @db.VarChar(200)
+  mimeType         String          @db.VarChar(100)
+  sizeBytes        Int
+  sha256           String          @db.VarChar(64)
+  storageKey       String          @unique @db.VarChar(200)
+  uploadedByUserId String
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@unique([documentId, version])
+  @@map("company_document_versions")
+}
