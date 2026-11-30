@@ -39,6 +39,7 @@ import { AssistantModule } from './assistant/assistant.module';
 import { SalonDescriptionModule } from './salon-description/salon-description.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { FinanceModule } from './finance/finance.module';
+import { CompanyDocumentsModule } from './company-documents/company-documents.module';
 import { ShopModule } from './shop/shop.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { GrowthModule } from './growth/growth.module';
@@ -84,6 +85,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     SalonDescriptionModule,
     InventoryModule,
     FinanceModule,
+    CompanyDocumentsModule,
     ShopModule,
     // FastQue Direct Commerce (off unless FASTQUE_DIRECT_COMMERCE_ENABLED=true).
     CommerceModule,
