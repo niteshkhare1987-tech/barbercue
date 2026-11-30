@@ -126,7 +126,7 @@ maybe('Company documents (e2e, disposable database)', () => {
     const fake = await upload('admin', 'slots/MOA', Buffer.from('MZ not a pdf at all'), 'moa.pdf').expect(400);
     expect(fake.body.error.code).toBe('COMPANY_DOCUMENT_INVALID_FILE');
     await upload('admin', 'slots/MOA', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), 'moa.png').expect(400);
-    await upload('admin', 'slots/NOT_A_BOX', pdf('x'), 'x.pdf').expect(400);
+    await upload('admin', 'slots/NOT_A_BOX', pdf('x'), 'x.pdf').expect(404);
     const big = Buffer.concat([pdf('big'), Buffer.alloc(10 * 1024 * 1024)]);
     const tooBig = await upload('admin', 'slots/MOA', big, 'big.pdf');
     expect([400, 413]).toContain(tooBig.status);

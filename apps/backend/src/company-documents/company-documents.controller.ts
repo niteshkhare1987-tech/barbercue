@@ -20,7 +20,6 @@ import {
   COMPANY_DOCUMENT_PATHS as P,
   COMPANY_DOCUMENT_ROLES,
   companyDocumentMiscTitleSchema,
-  companyDocumentSlotTypeSchema,
   type AuthenticatedUser,
   type CompanyDocumentMiscTitleInput,
   type CompanyDocumentSlotType,
@@ -53,7 +52,7 @@ export class CompanyDocumentsController {
   @UseInterceptors(upload)
   uploadToSlot(
     @CurrentUser() u: AuthenticatedUser,
-    @Param('type', new ZodValidationPipe(companyDocumentSlotTypeSchema)) type: CompanyDocumentSlotType,
+    @Param('type') type: CompanyDocumentSlotType,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     return this.docs.uploadToSlot(u.id, type, file);
@@ -63,7 +62,8 @@ export class CompanyDocumentsController {
   @UseInterceptors(upload)
   createMisc(
     @CurrentUser() u: AuthenticatedUser,
-    @Body(new ZodValidationPipe(companyDocumentMiscTitleSchema)) b: CompanyDocumentMiscTitleInput,
+    @Body(new ZodValidationPipe(companyDocumentMiscTitleSchema))
+    b: CompanyDocumentMiscTitleInput,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     return this.docs.createMisc(u.id, b.title, file);
@@ -94,11 +94,17 @@ export class CompanyDocumentsController {
     const mode = download === '1' ? 'download' : 'view';
     const f = await this.docs.file(u.id, id, mode);
     res.setHeader('Content-Type', f.mimeType);
-    res.setHeader('Content-Disposition', contentDisposition(mode === 'view' ? 'inline' : 'attachment', f.fileName));
+    res.setHeader(
+      'Content-Disposition',
+      contentDisposition(mode === 'view' ? 'inline' : 'attachment', f.fileName),
+    );
     res.setHeader('Content-Length', String(f.data.length));
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+    );
     return new StreamableFile(f.data);
   }
 
@@ -108,7 +114,10 @@ export class CompanyDocumentsController {
     const { fileName, entries } = await this.docs.prepareZip(u.id);
     res.status(200);
     res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', contentDisposition('attachment', fileName));
+    res.setHeader(
+      'Content-Disposition',
+      contentDisposition('attachment', fileName),
+    );
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     try {

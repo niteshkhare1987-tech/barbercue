@@ -3,7 +3,8 @@ import type { CompanyDocumentMimeType } from '@barbercue/shared';
 
 const DOCX =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const XLSX =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
  * Decides what an uploaded company document really is from its bytes. The file name and the browser's
@@ -83,7 +84,10 @@ export function extensionFor(mime: string): string {
  * A display name safe to store and to put in a ZIP: no folders, no control characters, and the
  * extension always matches the detected type (a PDF named "x.exe" is stored as "x.pdf").
  */
-export function cleanFileName(original: string | undefined, mime: string): string {
+export function cleanFileName(
+  original: string | undefined,
+  mime: string,
+): string {
   const ext = extensionFor(mime);
   const base = (original ?? '')
     .split(/[\\/]/)
@@ -106,7 +110,11 @@ export function contentDisposition(
 }
 
 /** Folder/file names inside the ZIP: unique, and without characters Windows refuses. */
-export function zipEntryName(used: Set<string>, folder: string, file: string): string {
+export function zipEntryName(
+  used: Set<string>,
+  folder: string,
+  file: string,
+): string {
   const safe = (s: string) =>
     // eslint-disable-next-line no-control-regex
     s.replace(/[\u0000-\u001f<>:"/\\|?*]/g, '_').trim() || 'document';

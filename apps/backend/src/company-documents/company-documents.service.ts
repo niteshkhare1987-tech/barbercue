@@ -8,6 +8,7 @@ import {
   COMPANY_DOCUMENT_MAX_BYTES,
   COMPANY_DOCUMENT_MISC,
   COMPANY_DOCUMENT_SLOTS,
+  companyDocumentSlotTypeSchema,
   type CompanyDocumentArchivedDto,
   type CompanyDocumentDto,
   type CompanyDocumentSlotType,
@@ -17,7 +18,11 @@ import {
 import { AppException } from '../common/exceptions/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
-import { cleanFileName, detectCompanyDocumentType, zipEntryName } from './company-document-file';
+import {
+  cleanFileName,
+  detectCompanyDocumentType,
+  zipEntryName,
+} from './company-document-file';
 
 export const COMPANY_DOCUMENT_ERRORS = {
   INVALID_FILE: 'COMPANY_DOCUMENT_INVALID_FILE',
@@ -39,11 +44,23 @@ export interface ZipEntry {
 }
 
 const invalid = (message: string) =>
-  new AppException(COMPANY_DOCUMENT_ERRORS.INVALID_FILE, message, HttpStatus.BAD_REQUEST);
+  new AppException(
+    COMPANY_DOCUMENT_ERRORS.INVALID_FILE,
+    message,
+    HttpStatus.BAD_REQUEST,
+  );
 const notFound = (message = 'That document was not found.') =>
-  new AppException(COMPANY_DOCUMENT_ERRORS.NOT_FOUND, message, HttpStatus.NOT_FOUND);
+  new AppException(
+    COMPANY_DOCUMENT_ERRORS.NOT_FOUND,
+    message,
+    HttpStatus.NOT_FOUND,
+  );
 const conflict = (message: string) =>
-  new AppException(COMPANY_DOCUMENT_ERRORS.CONFLICT, message, HttpStatus.CONFLICT);
+  new AppException(
+    COMPANY_DOCUMENT_ERRORS.CONFLICT,
+    message,
+    HttpStatus.CONFLICT,
+  );
 
 /**
  * Company Documents: statutory and banking papers of the company. Files go to private object storage
@@ -67,7 +84,10 @@ export class CompanyDocumentsService {
       orderBy: { createdAt: 'asc' },
     });
     const names = await this.names(
-      docs.flatMap((d) => [d.removedByUserId, ...d.versions.map((v) => v.uploadedByUserId)]),
+      docs.flatMap((d) => [
+        d.removedByUserId,
+        ...d.versions.map((v) => v.uploadedByUserId),
+      ]),
     );
     const active = (d: DocRow) => !d.removedAt && d.versions.length > 0;
     const archivedOf = (list: DocRow[]) =>
@@ -91,12 +111,18 @@ export class CompanyDocumentsService {
       miscellaneous: docs
         .filter((d) => d.type === COMPANY_DOCUMENT_MISC && active(d))
         .map((d) => this.docDto(d, names)),
-      archivedMiscellaneous: archivedOf(docs.filter((d) => d.type === COMPANY_DOCUMENT_MISC)),
+      archivedMiscellaneous: archivedOf(
+        docs.filter((d) => d.type === COMPANY_DOCUMENT_MISC),
+      ),
     };
   }
 
   /** One stored file, for preview (inline) or download. Every call is audited. */
-  async file(actorUserId: string, versionId: string, mode: 'view' | 'download') {
+  async file(
+    actorUserId: string,
+    versionId: string,
+    mode: 'view' | 'download',
+  ) {
     const v = await this.prisma.companyDocumentVersion.findUnique({
       where: { id: versionId },
       include: { document: { select: { id: true, type: true, title: true } } },
@@ -104,12 +130,18 @@ export class CompanyDocumentsService {
     if (!v) throw notFound();
     const data = await this.storage().get(v.storageKey);
     if (!data) throw notFound('The stored file is missing. Upload it again.');
-    await this.audit(this.prisma, actorUserId, mode === 'view' ? 'VIEWED' : 'DOWNLOADED', v.document.id, {
-      type: v.document.type,
-      versionId: v.id,
-      version: v.version,
-      fileName: v.fileName,
-    });
+    await this.audit(
+      this.prisma,
+      actorUserId,
+      mode === 'view' ? 'VIEWED' : 'DOWNLOADED',
+      v.document.id,
+      {
+        type: v.document.type,
+        versionId: v.id,
+        version: v.version,
+        fileName: v.fileName,
+      },
+    );
     return { fileName: v.fileName, mimeType: v.mimeType, data };
   }
 
@@ -121,14 +153,25 @@ export class CompanyDocumentsService {
     type: CompanyDocumentSlotType,
     file: Express.Multer.File | undefined,
   ): Promise<{ documentId: string; versionId: string; version: number }> {
+    // Route params skip ZodValidationPipe (see its doc comment), so the box is checked here.
+    if (!companyDocumentSlotTypeSchema.safeParse(type).success)
+      throw notFound('There is no such document box.');
     const checked = this.check(file);
     return this.store(checked, async (tx, storageKey) => {
       const existing = await tx.companyDocument.findFirst({
         where: { type, removedAt: null },
         include: { versions: { orderBy: { version: 'desc' }, take: 1 } },
       });
-      if (existing) return this.addVersion(tx, actorUserId, existing, checked, storageKey);
-      return this.createDocument(tx, actorUserId, type, null, checked, storageKey);
+      if (existing)
+        return this.addVersion(tx, actorUserId, existing, checked, storageKey);
+      return this.createDocument(
+        tx,
+        actorUserId,
+        type,
+        null,
+        checked,
+        storageKey,
+      );
     });
   }
 
@@ -139,7 +182,14 @@ export class CompanyDocumentsService {
   ): Promise<{ documentId: string; versionId: string; version: number }> {
     const checked = this.check(file);
     return this.store(checked, (tx, storageKey) =>
-      this.createDocument(tx, actorUserId, COMPANY_DOCUMENT_MISC, title, checked, storageKey),
+      this.createDocument(
+        tx,
+        actorUserId,
+        COMPANY_DOCUMENT_MISC,
+        title,
+        checked,
+        storageKey,
+      ),
     );
   }
 
@@ -160,7 +210,10 @@ export class CompanyDocumentsService {
   }
 
   /** Takes a document out of its box. Its files and versions are kept and stay downloadable. */
-  async remove(actorUserId: string, documentId: string): Promise<{ id: string }> {
+  async remove(
+    actorUserId: string,
+    documentId: string,
+  ): Promise<{ id: string }> {
     return this.prisma.$transaction(async (tx) => {
       const doc = await tx.companyDocument.findUnique({
         where: { id: documentId },
@@ -185,7 +238,9 @@ export class CompanyDocumentsService {
   // ------------------------------------------------------------- zip export
 
   /** The current file of every document in its box, named by box; audited once as DOWNLOADED_ALL. */
-  async prepareZip(actorUserId: string): Promise<{ fileName: string; entries: ZipEntry[] }> {
+  async prepareZip(
+    actorUserId: string,
+  ): Promise<{ fileName: string; entries: ZipEntry[] }> {
     const docs = await this.prisma.companyDocument.findMany({
       where: { removedAt: null },
       include: { versions: { orderBy: { version: 'desc' }, take: 1 } },
@@ -197,7 +252,11 @@ export class CompanyDocumentsService {
       const v = docs.find((d) => d.type === slot.type)?.versions[0];
       if (!v) return;
       const folder = `${String(i + 1).padStart(2, '0')} ${slot.label}`;
-      entries.push({ name: zipEntryName(used, folder, v.fileName), storageKey: v.storageKey, createdAt: v.createdAt });
+      entries.push({
+        name: zipEntryName(used, folder, v.fileName),
+        storageKey: v.storageKey,
+        createdAt: v.createdAt,
+      });
     });
     for (const d of docs.filter((x) => x.type === COMPANY_DOCUMENT_MISC)) {
       const v = d.versions[0];
@@ -205,12 +264,17 @@ export class CompanyDocumentsService {
       const dot = v.fileName.lastIndexOf('.');
       const ext = dot > 0 ? v.fileName.slice(dot) : '';
       entries.push({
-        name: zipEntryName(used, 'Miscellaneous', `${d.title ?? 'Document'}${ext}`),
+        name: zipEntryName(
+          used,
+          'Miscellaneous',
+          `${d.title ?? 'Document'}${ext}`,
+        ),
         storageKey: v.storageKey,
         createdAt: v.createdAt,
       });
     }
-    if (!entries.length) throw notFound('No company documents have been uploaded yet.');
+    if (!entries.length)
+      throw notFound('No company documents have been uploaded yet.');
     this.storage();
     await this.audit(this.prisma, actorUserId, 'DOWNLOADED_ALL', 'ALL', {
       fileCount: entries.length,
@@ -246,14 +310,24 @@ export class CompanyDocumentsService {
       const f = new ZipPassThrough(entry.name);
       f.mtime = entry.createdAt;
       zip.add(f);
-      f.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), true);
+      f.push(
+        new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+        true,
+      );
       if (out.writableNeedDrain && !out.destroyed) await once(out, 'drain');
     }
     if (missing.length) {
-      this.logger.warn(`Company documents ZIP: ${missing.length} stored file(s) missing.`);
+      this.logger.warn(
+        `Company documents ZIP: ${missing.length} stored file(s) missing.`,
+      );
       const note = new ZipPassThrough('MISSING-FILES.txt');
       zip.add(note);
-      note.push(strToU8(`These files could not be read from storage:\r\n${missing.join('\r\n')}\r\n`), true);
+      note.push(
+        strToU8(
+          `These files could not be read from storage:\r\n${missing.join('\r\n')}\r\n`,
+        ),
+        true,
+      );
     }
     zip.end();
     await finished;
@@ -274,11 +348,16 @@ export class CompanyDocumentsService {
 
   private check(file: Express.Multer.File | undefined) {
     if (!file?.buffer?.length) throw invalid('Choose a file to upload.');
-    if (file.size > COMPANY_DOCUMENT_MAX_BYTES || file.buffer.length > COMPANY_DOCUMENT_MAX_BYTES)
+    if (
+      file.size > COMPANY_DOCUMENT_MAX_BYTES ||
+      file.buffer.length > COMPANY_DOCUMENT_MAX_BYTES
+    )
       throw invalid('Files can be up to 10 MB.');
     const mimeType = detectCompanyDocumentType(file.buffer);
     if (!mimeType)
-      throw invalid('Upload a PDF, JPG, PNG or WebP image, or a Word (.docx) or Excel (.xlsx) file.');
+      throw invalid(
+        'Upload a PDF, JPG, PNG or WebP image, or a Word (.docx) or Excel (.xlsx) file.',
+      );
     return {
       buffer: file.buffer,
       mimeType,
@@ -300,8 +379,13 @@ export class CompanyDocumentsService {
       return await this.prisma.$transaction((tx) => write(tx, storageKey));
     } catch (err) {
       await storage.delete(storageKey);
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002')
-        throw conflict('Someone else changed this document at the same moment. Refresh and try again.');
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      )
+        throw conflict(
+          'Someone else changed this document at the same moment. Refresh and try again.',
+        );
       throw err;
     }
   }
@@ -341,7 +425,9 @@ export class CompanyDocumentsService {
   ) {
     const latest = doc.versions[0];
     if (latest?.sha256 === checked.sha256)
-      throw conflict('This file is already the current version of this document.');
+      throw conflict(
+        'This file is already the current version of this document.',
+      );
     const version = (latest?.version ?? 0) + 1;
     const v = await tx.companyDocumentVersion.create({
       data: this.versionData(doc.id, version, actorUserId, checked, storageKey),
@@ -397,19 +483,32 @@ export class CompanyDocumentsService {
     });
   }
 
-  private async names(userIds: Array<string | null>): Promise<Map<string, string>> {
+  private async names(
+    userIds: Array<string | null>,
+  ): Promise<Map<string, string>> {
     const ids = [...new Set(userIds.filter((v): v is string => !!v))];
     if (!ids.length) return new Map();
     const users = await this.prisma.user.findMany({
       where: { id: { in: ids } },
-      select: { id: true, email: true, phone: true, employeeProfile: { select: { fullName: true } } },
+      select: {
+        id: true,
+        email: true,
+        phone: true,
+        employeeProfile: { select: { fullName: true } },
+      },
     });
     return new Map(
-      users.map((u) => [u.id, u.employeeProfile?.fullName ?? u.email ?? u.phone ?? 'FastQue admin']),
+      users.map((u) => [
+        u.id,
+        u.employeeProfile?.fullName ?? u.email ?? u.phone ?? 'FastQue admin',
+      ]),
     );
   }
 
-  private versionDto(v: VersionRow, names: Map<string, string>): CompanyDocumentVersionDto {
+  private versionDto(
+    v: VersionRow,
+    names: Map<string, string>,
+  ): CompanyDocumentVersionDto {
     return {
       id: v.id,
       version: v.version,
@@ -417,12 +516,17 @@ export class CompanyDocumentsService {
       mimeType: v.mimeType,
       sizeBytes: v.sizeBytes,
       uploadedAt: v.createdAt.toISOString(),
-      uploadedBy: { id: v.uploadedByUserId, name: names.get(v.uploadedByUserId) ?? 'FastQue admin' },
+      uploadedBy: {
+        id: v.uploadedByUserId,
+        name: names.get(v.uploadedByUserId) ?? 'FastQue admin',
+      },
     };
   }
 
   private docDto(d: DocRow, names: Map<string, string>): CompanyDocumentDto {
-    const [current, ...previous] = d.versions.map((v) => this.versionDto(v, names));
+    const [current, ...previous] = d.versions.map((v) =>
+      this.versionDto(v, names),
+    );
     return {
       id: d.id,
       type: d.type as CompanyDocumentDto['type'],
@@ -432,13 +536,19 @@ export class CompanyDocumentsService {
     };
   }
 
-  private archivedDto(d: DocRow, names: Map<string, string>): CompanyDocumentArchivedDto {
+  private archivedDto(
+    d: DocRow,
+    names: Map<string, string>,
+  ): CompanyDocumentArchivedDto {
     return {
       id: d.id,
       title: d.title,
       removedAt: d.removedAt!.toISOString(),
       removedBy: d.removedByUserId
-        ? { id: d.removedByUserId, name: names.get(d.removedByUserId) ?? 'FastQue admin' }
+        ? {
+            id: d.removedByUserId,
+            name: names.get(d.removedByUserId) ?? 'FastQue admin',
+          }
         : null,
       versions: d.versions.map((v) => this.versionDto(v, names)),
     };
