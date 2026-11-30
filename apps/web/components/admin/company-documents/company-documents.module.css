@@ -1,0 +1,138 @@
+/* Company Documents layout. Colours come only from the admin shell's --os-* tokens (light and dark). */
+
+.boxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--os-border);
+  border-radius: 14px;
+  background: var(--os-surface);
+  color: var(--os-ink);
+}
+
+.boxEmpty {
+  border-style: dashed;
+}
+
+.boxDrag {
+  border-color: var(--os-brand);
+  background: var(--os-brand-soft);
+}
+
+.boxHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.boxTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.boxHint {
+  margin: 2px 0 0;
+  color: var(--os-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.file {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--os-surface-2);
+  min-width: 0;
+}
+
+.fileName {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.fileMeta {
+  color: var(--os-muted);
+  font-size: 12.5px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+}
+
+.history {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--os-border);
+  padding-top: 10px;
+}
+
+.historyItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.historyText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.historyLabel {
+  margin: 4px 0 0;
+  color: var(--os-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.miscForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.miscList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-width: 560px) {
+  .miscForm {
+    grid-template-columns: 1fr;
+  }
+}
