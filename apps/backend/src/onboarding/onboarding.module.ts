@@ -13,6 +13,8 @@ import { OnboardingPublishService } from './onboarding-publish.service';
 import { OnboardingAnalyticsService } from './onboarding-analytics.service';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
 import { OnboardingDuplicatesService } from './onboarding-duplicates.service';
+import { OnboardingOwnerActivationService } from './onboarding-owner-activation.service';
+import { OwnerActivationController } from './owner-activation.controller';
 import {
   MENU_EXTRACTOR,
   menuExtractorFromEnv,
@@ -21,7 +23,11 @@ import {
 /** Employee-to-admin salon onboarding (see packages/shared/src/onboarding.ts for the route map). */
 @Module({
   imports: [AuthModule, StorageModule, NotificationsModule, SalonSetupModule],
-  controllers: [EmployeeOnboardingController, AdminOnboardingController],
+  controllers: [
+    EmployeeOnboardingController,
+    AdminOnboardingController,
+    OwnerActivationController,
+  ],
   providers: [
     OnboardingService,
     OnboardingMediaService,
@@ -31,6 +37,7 @@ import {
     OnboardingAnalyticsService,
     OnboardingNotifierService,
     OnboardingDuplicatesService,
+    OnboardingOwnerActivationService,
     { provide: MENU_EXTRACTOR, useFactory: menuExtractorFromEnv },
   ],
   exports: [OnboardingAnalyticsService],

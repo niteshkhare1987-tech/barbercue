@@ -576,6 +576,38 @@ export const onboardingApproveSchema = z
   .strict();
 export type OnboardingApproveInput = z.infer<typeof onboardingApproveSchema>;
 
+// ---------- Owner activation by SMS code (public, no session) ----------
+
+const activationPhone = z
+  .string()
+  .transform((value, ctx) => {
+    const phone = normalizeIndianMobile(value);
+    if (!phone) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid 10-digit Indian mobile number" });
+    return phone ?? "";
+  });
+// Same rule as the other staff/owner passwords (bcrypt ignores bytes past 72).
+const activationPassword = z
+  .string()
+  .min(8, "password must be at least 8 characters")
+  .max(72, "password must be at most 72 characters");
+
+export const ownerActivationRequestSchema = z.object({ phone: activationPhone }).strict();
+export type OwnerActivationRequestInput = z.infer<typeof ownerActivationRequestSchema>;
+
+export const ownerActivationCompleteSchema = z
+  .object({
+    phone: activationPhone,
+    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from the SMS"),
+    newPassword: activationPassword,
+    confirmPassword: activationPassword,
+  })
+  .strict()
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+export type OwnerActivationCompleteInput = z.infer<typeof ownerActivationCompleteSchema>;
+
 export const onboardingNotesSchema = z.object({ internalNotes: z.string().trim().max(4000) }).strict();
 export const onboardingAssignReviewerSchema = z.object({ reviewerId: z.string().uuid().nullable() }).strict();
 export const onboardingPhotoExceptionSchema = z

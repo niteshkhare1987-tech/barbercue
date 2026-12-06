@@ -1,5 +1,5 @@
 import { syncLeadFromOnboarding } from '../crm/crm-events';
-import { Prisma } from '@prisma/client';
+import { Prisma, type OnboardingStatus } from '@prisma/client';
 import {
   assertOnboardingTransition,
   canOnboardingTransition,
@@ -46,15 +46,66 @@ export async function acceptOnboardingInvitationInTx(
     return null;
   }
   const now = new Date();
-  await tx.salonOnboardingInvitation.update({
-    where: { id: invitation.id },
-    data: { status: 'ACCEPTED', acceptedAt: now },
-  });
   await tx.user.updateMany({
     where: { id: userId, emailVerifiedAt: null },
     data: { emailVerifiedAt: now },
   });
-  const app = invitation.application;
+  return markOwnerActivatedInTx(
+    tx,
+    invitation.application,
+    userId,
+    now,
+    'Owner accepted the email invitation and set a password',
+  );
+}
+
+/**
+ * The owner has proved control of one invitation channel (the email link or the SMS code) and set
+ * a password. Every open invitation for the application is closed, so the other channel's link or
+ * code stops working, and the application moves to READY_TO_PUBLISH.
+ */
+export async function markOwnerActivatedInTx(
+  tx: Prisma.TransactionClient,
+  app: {
+    id: string;
+    status: OnboardingStatus;
+    reference: string;
+    salonName: string;
+    assignedEmployeeId: string;
+  },
+  userId: string,
+  now: Date,
+  reason: string,
+): Promise<AcceptedOnboardingInvitation> {
+  const open = await tx.salonOnboardingInvitation.findMany({
+    where: {
+      applicationId: app.id,
+      ownerUserId: userId,
+      status: { notIn: ['ACCEPTED', 'REVOKED'] },
+    },
+    select: { id: true, passwordResetTokenId: true },
+  });
+  await tx.salonOnboardingInvitation.updateMany({
+    where: { id: { in: open.map((inv) => inv.id) } },
+    data: { status: 'ACCEPTED', acceptedAt: now },
+  });
+  const tokenIds = open.flatMap((inv) =>
+    inv.passwordResetTokenId ? [inv.passwordResetTokenId] : [],
+  );
+  if (tokenIds.length) {
+    await tx.passwordResetToken.updateMany({
+      where: { id: { in: tokenIds }, usedAt: null },
+      data: { usedAt: now },
+    });
+  }
+  await tx.otpRequest.updateMany({
+    where: {
+      purpose: 'OWNER_ACTIVATION',
+      subjectUserId: userId,
+      verifiedAt: null,
+    },
+    data: { verifiedAt: now },
+  });
   if (canOnboardingTransition('OWNER_ACTIVATED', app.status, 'SYSTEM')) {
     const next = assertOnboardingTransition(
       'OWNER_ACTIVATED',
@@ -71,7 +122,7 @@ export async function acceptOnboardingInvitationInTx(
         previousStatus: app.status,
         newStatus: next,
         actorId: userId,
-        reason: 'Owner accepted the invitation and set a password',
+        reason,
       },
     });
     await syncLeadFromOnboarding(

@@ -71,6 +71,8 @@ export class OtpService {
     phone: string,
     purpose: OtpPurpose = SharedOtpPurpose.LOGIN,
     subjectUserId?: string,
+    // Only the salon onboarding activation code (sent at approval, used later) lives longer.
+    ttlMinutes: number = OTP_TTL_MINUTES,
   ): Promise<{ expiresInSeconds: number }> {
     const secret = otpHashSecret();
     const limits = otpDeliveryLimits();
@@ -190,7 +192,7 @@ export class OtpService {
               hashVersion: HMAC_HASH_VERSION,
               purpose,
               subjectUserId: subjectUserId ?? null,
-              expiresAt: new Date(now.getTime() + OTP_TTL_MINUTES * 60_000),
+              expiresAt: new Date(now.getTime() + ttlMinutes * 60_000),
               createdAt: now,
             },
             select: { id: true },
@@ -234,7 +236,7 @@ export class OtpService {
       throw this.deliveryUnavailable();
     }
 
-    return { expiresInSeconds: OTP_TTL_MINUTES * 60 };
+    return { expiresInSeconds: ttlMinutes * 60 };
   }
 
   /**

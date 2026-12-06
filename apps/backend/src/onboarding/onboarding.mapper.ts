@@ -64,7 +64,8 @@ export const ADMIN_APPLICATION_INCLUDE = {
       },
     },
   },
-  invitations: { orderBy: { createdAt: 'desc' } },
+  // Email and SMS invitations issued together share createdAt; list the email one first.
+  invitations: { orderBy: [{ createdAt: 'desc' }, { channel: 'asc' }] },
 } satisfies Prisma.SalonOnboardingApplicationInclude;
 
 export type ApplicationWithRelations =

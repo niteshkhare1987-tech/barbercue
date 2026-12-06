@@ -11,6 +11,7 @@ import {
   type AdminOnboardingApplicationDto,
   type OnboardingApprovalResultDto,
   type OnboardingDuplicateDto,
+  type OnboardingInvitationDto,
   type OnboardingPublishReadinessDto,
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../../lib/api";
@@ -32,6 +33,27 @@ const CORRECTABLE_FIELDS = [
 
 function when(value: string | null): string {
   return value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
+}
+
+// An approval or resend can invite by email and by SMS code; show the newest of each.
+function latestByChannel(invitations: OnboardingInvitationDto[]): OnboardingInvitationDto[] {
+  const latest = new Map<string, OnboardingInvitationDto>();
+  for (const inv of invitations) if (!latest.has(inv.channel)) latest.set(inv.channel, inv);
+  return [...latest.values()];
+}
+
+function channelLabel(inv: OnboardingInvitationDto): string {
+  return inv.channel === "SMS" ? "SMS code" : "Email link";
+}
+
+function inviteOutcome(inv: OnboardingInvitationDto): string {
+  if (inv.status === "SENT") {
+    return inv.channel === "SMS"
+      ? "SMS code accepted by 2Factor (not yet confirmed delivered)."
+      : "Email link accepted by the email provider (not yet confirmed delivered).";
+  }
+  if (inv.status === "CAPTURED_DEV") return "Email link: development mode, captured locally, nothing was sent.";
+  return `${channelLabel(inv)} not delivered (${inv.status.toLowerCase().replace(/_/g, " ")}${inv.lastError ? `: ${inv.lastError}` : ""}). You can retry.`;
 }
 
 function Value({ v }: { v: unknown }) {
@@ -93,17 +115,13 @@ export default function AdminOnboardingReviewPage() {
       });
       if ("application" in result) {
         setDevLink(result.devInviteUrl ?? null);
-        const inv = result.invitation;
+        const invites = latestByChannel(result.application.invitations);
         setNotice(
           result.alreadyApproved
             ? "Already approved; no duplicate salon or account was created."
             : `${success ?? "Done."} ${
-                inv
-                  ? inv.status === "SENT"
-                    ? "Invitation accepted by the email provider (not yet confirmed delivered)."
-                    : inv.status === "CAPTURED_DEV"
-                      ? "Development mode: invitation captured locally, nothing was sent."
-                      : `Invitation not delivered (${inv.status.toLowerCase().replace(/_/g, " ")}). You can retry.`
+                invites.length
+                  ? invites.map(inviteOutcome).join(" ")
                   : result.ownerLinkedExisting
                     ? "Linked to the owner's existing verified account."
                     : ""
@@ -132,7 +150,7 @@ export default function AdminOnboardingReviewPage() {
   const consentEvidence = app.media.filter((m) => m.category === "CONSENT_EVIDENCE");
   const reviewable = REVIEWABLE.includes(app.status);
   const decide = app.canDecide;
-  const latestInvite = app.invitations[0];
+  const latestInvites = latestByChannel(app.invitations);
   const canResend = decide && ["APPROVED", "OWNER_INVITED", "AWAITING_OWNER_ACTIVATION"].includes(app.status);
 
   return (
@@ -483,17 +501,25 @@ export default function AdminOnboardingReviewPage() {
             )}
           </section>
 
-          {(app.salonId || latestInvite) && (
+          {(app.salonId || latestInvites.length > 0) && (
             <section className={local.card}>
               <h2>Owner account and publication</h2>
               <dl>
                 <dt>Salon</dt><dd>{app.salonPublicId ?? "—"}</dd>
-                <dt>Invitation</dt>
-                <dd>
-                  {latestInvite
-                    ? `${latestInvite.status.toLowerCase().replace(/_/g, " ")}${latestInvite.expired ? " (expired)" : ""} · ${latestInvite.attempts} attempt(s)${latestInvite.lastError ? ` · ${latestInvite.lastError}` : ""}`
-                    : "Not needed (existing verified owner)"}
-                </dd>
+                {latestInvites.length === 0 && (
+                  <>
+                    <dt>Invitation</dt>
+                    <dd>Not needed (existing verified owner)</dd>
+                  </>
+                )}
+                {latestInvites.map((inv) => (
+                  <div key={inv.id} style={{ display: "contents" }}>
+                    <dt>{channelLabel(inv)}</dt>
+                    <dd>
+                      {`${inv.status.toLowerCase().replace(/_/g, " ")}${inv.expired ? " (expired)" : ""} · ${inv.attempts} attempt(s)${inv.lastError ? ` · ${inv.lastError}` : ""}`}
+                    </dd>
+                  </div>
+                ))}
                 <dt>Publication</dt><dd>{app.publishedAt ? `Live since ${when(app.publishedAt)}` : app.publishAuthorizedAt ? "Authorized" : "Not published"}</dd>
               </dl>
               {readiness && (

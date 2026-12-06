@@ -79,6 +79,8 @@ export const OtpPurpose = {
   SIGNUP: 'SIGNUP',
   OWNER_LOGIN: 'OWNER_LOGIN',
   PHONE_LINK: 'PHONE_LINK',
+  // Salon onboarding: an approved owner proves their mobile number and sets a first password.
+  OWNER_ACTIVATION: 'OWNER_ACTIVATION',
 } as const;
 export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose];
 

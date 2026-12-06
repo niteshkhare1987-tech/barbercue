@@ -63,6 +63,10 @@ function OwnerLoginForm() {
       <p style={{ margin: "18px 0 0", textAlign: "center" }}>
         New to FastQue? <Link href="/owner/register">Create your account &amp; register your shop</Link>
       </p>
+      <p style={{ margin: "8px 0 0", textAlign: "center" }}>
+        {/* Owners whose salon a FastQue employee onboarded get an SMS code at approval. */}
+        First time? <Link href="/owner/activate">Activate your shop account</Link>
+      </p>
     </AuthCard>
   );
 }

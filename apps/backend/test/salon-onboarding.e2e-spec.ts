@@ -18,6 +18,7 @@ import {
   EMAIL_SENDER,
   type EmailSender,
 } from '../src/auth/services/email-sender';
+import { OTP_SENDER, type OtpSender } from '../src/auth/services/otp-sender';
 import {
   MENU_EXTRACTOR,
   type ExtractedMenuItem,
@@ -78,6 +79,23 @@ class FakeMailer implements EmailSender {
   }
 }
 
+class FakeSms implements OtpSender {
+  failNext = 0;
+  sent: Array<{ phone: string; code: string }> = [];
+  sendOtp(phone: string, code: string): Promise<void> {
+    if (this.failNext > 0) {
+      this.failNext -= 1;
+      return Promise.reject(new Error('Simulated SMS outage'));
+    }
+    this.sent.push({ phone, code });
+    return Promise.resolve();
+  }
+  lastCode(phone: string): string {
+    const matching = this.sent.filter((s) => s.phone === phone);
+    return matching[matching.length - 1].code;
+  }
+}
+
 class FakeExtractor implements MenuExtractor {
   readonly provider = 'fake';
   readonly isConfigured = true;
@@ -91,6 +109,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
   const run = randomUUID().slice(0, 8);
   const mailer = new FakeMailer();
   const extractor = new FakeExtractor();
+  const sms = new FakeSms();
   const privateDir = mkdtempSync(join(tmpdir(), 'fq-onb-private-'));
   const publicDir = mkdtempSync(join(tmpdir(), 'fq-onb-public-'));
   const savedEnv = { ...process.env };
@@ -167,7 +186,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         ownerName: 'Synthetic Owner',
         ownerPhone,
         ownerEmail:
-          overrides.ownerEmail ?? `owner-${run}-${phoneCounter}@example.test`,
+          'ownerEmail' in overrides
+            ? overrides.ownerEmail
+            : `owner-${run}-${phoneCounter}@example.test`,
         genderCategory: 'UNISEX',
         salonKind: 'UNISEX_SALON',
         streetAddress: 'UGF22 LGF20 Express Garden Market',
@@ -231,6 +252,13 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     process.env.LOCAL_STORAGE_DIR = publicDir;
     process.env.LOCAL_STORAGE_PUBLIC_BASE_URL = 'https://uploads.example.test';
     delete process.env.STORAGE_DRIVER;
+    // SMS activation codes go through the real OtpService with an in-memory sender.
+    process.env.OTP_TEST_SENDER_ENABLED = 'true';
+    process.env.OTP_HASH_SECRET = randomUUID() + randomUUID();
+    process.env.OTP_ALLOWED_COUNTRY_CALLING_CODES = '91';
+    process.env.OTP_MAX_DAILY_GLOBAL_SENDS = '1000';
+    process.env.OTP_MAX_ROLLING_24H_GLOBAL_SENDS = '1000';
+    process.env.OTP_MAX_DAILY_PER_COUNTRY_SENDS = '1000';
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ThrottlerStorage)
       .useValue({
@@ -246,6 +274,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .useValue(mailer)
       .overrideProvider(MENU_EXTRACTOR)
       .useValue(extractor)
+      .overrideProvider(OTP_SENDER)
+      .useValue(sms)
       .compile();
     app = module.createNestApplication<INestApplication<App>>();
     app.setGlobalPrefix('api/v1');
@@ -744,6 +774,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .send({ applicationVersion: current.body.version - 1 })
       .expect(409);
     mailer.failNext = 1;
+    sms.failNext = 1;
     const approved = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/approve`,
@@ -757,6 +788,12 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(approved.body.alreadyApproved).toBe(false);
     expect(approved.body.application.status).toBe('OWNER_INVITED');
     expect(approved.body.invitation).toMatchObject({
+      channel: 'EMAIL',
+      status: 'FAILED',
+      attempts: 1,
+    });
+    expect(approved.body.application.invitations[1]).toMatchObject({
+      channel: 'SMS',
       status: 'FAILED',
       attempts: 1,
     });
@@ -816,12 +853,19 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       tok.admin,
     ).expect(201);
     expect(retry.body.application.status).toBe('AWAITING_OWNER_ACTIVATION');
-    expect(retry.body.invitation.status).toBe('SENT');
+    expect(retry.body.invitation).toMatchObject({
+      channel: 'EMAIL',
+      status: 'SENT',
+    });
+    expect(retry.body.application.invitations[1]).toMatchObject({
+      channel: 'SMS',
+      status: 'SENT',
+    });
     expect(
       retry.body.application.invitations.filter(
         (i: Json) => i.status === 'REVOKED',
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     const tokenRow = await prisma.passwordResetToken.findFirstOrThrow({
       where: { userId: ids.owner, usedAt: null },
     });
@@ -898,6 +942,14 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     });
     expect(owner.passwordHash).not.toBeNull();
     expect(owner.emailVerifiedAt).not.toBeNull();
+    // The SMS code from the same invitation stops working once the email link is used.
+    const late = await api('post', 'auth/owner/activation/complete').send({
+      phone: owner.phone,
+      code: sms.lastCode(owner.phone as string),
+      newPassword: 'Another-Pass-12345!',
+      confirmPassword: 'Another-Pass-12345!',
+    });
+    expect(late.status).toBe(400);
     const detail = await api(
       'get',
       `admin/onboarding-applications/${ids.main}`,
@@ -910,6 +962,118 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         where: { userId: ids.admin, type: 'onboarding.owner_activated' },
       }),
     ).toBeGreaterThan(0);
+  });
+
+  // Owner activation by SMS code: a mobile-only owner, no email anywhere.
+  it('activates a mobile-only owner with the SMS code and a new password', async () => {
+    const ownerPhone = phone();
+    const e164 = `+91${ownerPhone}`;
+    const smsApp = await completeApplication('empA', {
+      salonName: `SMS Owner ${run}`,
+      ownerPhone,
+      ownerEmail: null,
+    });
+    await api('post', `employee/onboarding/${smsApp.id}/submit`, tok.empA)
+      .send({})
+      .expect(201);
+    const v = (await api('get', `admin/onboarding/${smsApp.id}`, tok.admin))
+      .body.version;
+    const approved = await api(
+      'post',
+      `admin/onboarding/${smsApp.id}/approve`,
+      tok.admin,
+    )
+      .send({ applicationVersion: v })
+      .expect(201);
+    expect(approved.body.application.status).toBe('AWAITING_OWNER_ACTIVATION');
+    expect(approved.body.application.invitations).toHaveLength(1);
+    expect(approved.body.invitation).toMatchObject({
+      channel: 'SMS',
+      status: 'SENT',
+    });
+    expect(approved.body.devInviteUrl).toBeUndefined();
+    const code = sms.lastCode(e164);
+    const challenge = await prisma.otpRequest.findFirstOrThrow({
+      where: { phone: e164, purpose: 'OWNER_ACTIVATION', verifiedAt: null },
+    });
+    // The approval code lives as long as the invitation, not the 5-minute login window.
+    expect(challenge.expiresAt.getTime() - Date.now()).toBeGreaterThan(
+      60 * 60_000,
+    );
+    expect(challenge.codeHash).not.toContain(code);
+
+    // Unknown and customer numbers get the same answer, and no SMS goes out.
+    const before = sms.sent.length;
+    await api('post', 'auth/owner/activation/request')
+      .send({ phone: '9000000001' })
+      .expect(200);
+    expect(sms.sent.length).toBe(before);
+
+    const body = {
+      phone: ownerPhone,
+      newPassword: 'Sms-Owner-12345!',
+      confirmPassword: 'Sms-Owner-12345!',
+    };
+    const wrong = await api('post', 'auth/owner/activation/complete').send({
+      ...body,
+      code: code === '000000' ? '111111' : '000000',
+    });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.code).toBe('OTP_INVALID');
+    const mismatch = await api('post', 'auth/owner/activation/complete').send({
+      ...body,
+      code,
+      confirmPassword: 'Different-12345!',
+    });
+    expect(mismatch.status).toBe(400);
+
+    const ok = await api('post', 'auth/owner/activation/complete')
+      .send({ ...body, code })
+      .expect(200);
+    expect(ok.body).toEqual({ success: true, hasEmail: false });
+    const owner = await prisma.user.findUniqueOrThrow({
+      where: { phone: e164 },
+    });
+    expect(owner.passwordHash).not.toBeNull();
+    expect(owner.phoneVerifiedAt).not.toBeNull();
+    expect(owner.emailVerifiedAt).toBeNull();
+    const detail = await api(
+      'get',
+      `admin/onboarding/${smsApp.id}`,
+      tok.admin,
+    ).expect(200);
+    expect(detail.body.status).toBe('READY_TO_PUBLISH');
+    expect(detail.body.invitations[0]).toMatchObject({ status: 'ACCEPTED' });
+    expect(
+      await prisma.notification.count({
+        where: {
+          userId: ids.empA,
+          type: 'onboarding.owner_activated',
+          deepLink: `employee/onboarding/${smsApp.id}`,
+        },
+      }),
+    ).toBe(1);
+
+    // Single use, and an activated owner can't be sent another activation code.
+    const replay = await api('post', 'auth/owner/activation/complete').send({
+      ...body,
+      code,
+    });
+    expect(replay.status).toBe(400);
+    const afterCount = sms.sent.length;
+    await api('post', 'auth/owner/activation/request')
+      .send({ phone: ownerPhone })
+      .expect(200);
+    expect(sms.sent.length).toBe(afterCount);
+
+    // The verified number now signs in through the existing owner SMS login.
+    await api('post', 'auth/owner/otp/request')
+      .send({ phone: e164 })
+      .expect(201);
+    const login = await api('post', 'auth/owner/otp/verify')
+      .send({ phone: e164, code: sms.lastCode(e164) })
+      .expect(201);
+    expect(login.body.user.roles).toContain('SALON_OWNER');
   });
 
   // 15: an existing owner is linked, not duplicated
@@ -1109,8 +1273,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     );
     expect(rowA).toMatchObject(mine.body);
     expect(mine.body).toMatchObject({
-      approved: 3,
-      ownerActivated: 2,
+      approved: 4,
+      ownerActivated: 3,
       publiclyActive: 1,
       rejected: 0,
     });
