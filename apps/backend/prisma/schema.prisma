@@ -849,6 +849,7 @@ model EmployeeCrmLead {
   calls             CrmCall[]
   recordings        SalesRecording[]
   tickets           SupportTicket[]
+  partnerAgentLinks PartnerAgentLink[]
 
   @@index([employeeProfileId, status])
   @@index([employeeProfileId, createdAt])
@@ -2951,6 +2952,25 @@ model CrmCall {
   @@index([employeeProfileId, calledAt])
   @@index([leadId, createdAt])
   @@map("crm_calls")
+}
+
+// FastQue partner agent (tools/partner-agent) → CRM. One row per agent salon ("lead:<key>") or call
+// attempt ("attempt:<uuid>"), so a re-sent result never creates a second lead, call, meeting or task.
+// The CRM rows stay ordinary CRM rows; these ids only remember which ones the agent created.
+model PartnerAgentLink {
+  ref            String          @id @db.VarChar(100)
+  leadId         String
+  lead           EmployeeCrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  callId         String?         @db.Uuid
+  meetingId      String?         @db.Uuid
+  taskId         String?         @db.Uuid
+  followUpCallId String?         @db.Uuid
+  outcome        String?         @db.VarChar(20)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@index([leadId])
+  @@map("partner_agent_links")
 }
 
 // A consented sales conversation. Audio lives in private object storage (never public); the

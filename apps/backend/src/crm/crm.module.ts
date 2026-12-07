@@ -9,12 +9,16 @@ import { CrmLeadsService } from './crm-leads.service';
 import { CrmRecordingsService } from './crm-recordings.service';
 import { CrmSchedulerService } from './crm-scheduler.service';
 import { CrmTicketsService } from './crm-tickets.service';
+import { PartnerAgentSyncController } from './partner-agent-sync.controller';
+import { PartnerAgentSyncService } from './partner-agent-sync.service';
 
 /** FastQue Employee CRM 2.0 — field sales CRM on top of the existing employee CRM and onboarding. */
 @Module({
   imports: [StorageModule],
-  controllers: [CrmController],
+  // The partner agent's machine route is registered first so no CRM route can shadow it.
+  controllers: [PartnerAgentSyncController, CrmController],
   providers: [
+    PartnerAgentSyncService,
     CrmAccessService,
     CrmLeadsService,
     CrmActivityService,

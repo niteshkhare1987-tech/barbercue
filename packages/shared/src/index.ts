@@ -38,6 +38,7 @@ export * from './assistant-voice-check';
 export * from './customer-dashboard';
 export * from './onboarding';
 export * from './crm';
+export * from './partner-agent';
 export * from './work-marketplace';
 export * from './home-services';
 export * from './maintenance';

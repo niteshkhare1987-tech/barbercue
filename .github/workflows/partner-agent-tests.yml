@@ -1,0 +1,35 @@
+name: Partner agent tests
+
+# tools/partner-agent: the offline Python test suite and demo. Fixture identifiers only; no network, account or call.
+on:
+  pull_request:
+    paths:
+      - "tools/partner-agent/**"
+      - ".github/workflows/partner-agent-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: partner-agent-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Python ${{ matrix.python }} - unit tests and offline demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    defaults:
+      run:
+        working-directory: tools/partner-agent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -r requirements-excel.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python -m fastque demo

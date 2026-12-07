@@ -1,0 +1,22 @@
+{
+  "name": "fastque_action",
+  "description": "Use during this salon call to offer staffed demo times, book after explicit confirmation, create an owner-requested callback or sales handoff, save a decline or wrong number, or immediately honor an opt-out.",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "attempt_key": {"type": "string", "description": "Copy the internal attempt_key from the call context. Never ask the recipient for this value."},
+      "action": {"type": "string", "enum": ["slots", "book", "callback", "handoff", "decline", "wrong_number", "opt_out"]},
+      "value": {"type": "string", "description": "For book, use slot_id from a fresh slots response. For callback, use the confirmed ISO timestamp with offset. For handoff use pricing, human_requested, owner_unavailable, no_slot, activation_help or other. Otherwise use none."},
+      "role": {"type": "string", "enum": ["owner", "manager", "staff", "unknown"]}
+    },
+    "required": ["attempt_key", "action", "value", "role"]
+  },
+  "key": "custom_task",
+  "value": {
+    "method": "POST",
+    "param": {"attempt_key": "%(attempt_key)s", "action": "%(action)s", "value": "%(value)s", "role": "%(role)s"},
+    "url": "https://YOUR-FASTQUE-HOST/voice/action",
+    "api_token": "Bearer REPLACE_WITH_FASTQUE_TOOL_SECRET",
+    "headers": {"Content-Type": "application/json"}
+  }
+}
