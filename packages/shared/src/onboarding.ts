@@ -907,6 +907,8 @@ export interface OnboardingApplicationDto {
   leadId: string;
   salonId: string | null;
   salonPublicId: string | null;
+  /** The shop's customer queue QR link, reserved at first submit; null for drafts and rejections. */
+  publicQueueUrl: string | null;
   assignedEmployee: { id: string; fullName: string; employeeCode: string };
   territory: string | null;
   reviewer: { id: string; name: string } | null;

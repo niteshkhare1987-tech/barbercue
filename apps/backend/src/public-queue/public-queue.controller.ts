@@ -6,6 +6,7 @@ import {
   PUBLIC_QUEUE_PATHS,
   QueueEntryStatus,
   Role,
+  SalonStatus,
   joinQueueSchema,
   type AuthenticatedUser,
   type JoinQueueInput,
@@ -21,7 +22,10 @@ import { Idempotent } from '../common/decorators/idempotent.decorator';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { QueueService } from '../queue/queue.service';
-import { PublicQueueTokenService } from './public-queue-token.service';
+import {
+  PublicQueueTokenService,
+  comingSoonInfo,
+} from './public-queue-token.service';
 
 // Same shape/intent as AUTH_THROTTLE and STYLE_ADVISOR_THROTTLE — this is a public, internet-
 // reachable, queue-mutating endpoint, tighter than the app-wide default (60/60s).
@@ -47,6 +51,10 @@ export class PublicQueueController {
   async getInfo(@Param('token') token: string): Promise<PublicQueueInfoDto> {
     const salon = await this.tokenService.resolveToken(token);
     if (!salon) {
+      // A QR printed at onboarding submit, before approval created the salon: a friendly
+      // "coming soon" page with the shop name only.
+      const pending = await this.tokenService.resolvePendingApplication(token);
+      if (pending) return comingSoonInfo(pending.salonName);
       // Identical error for "no such token" as every other not-found case elsewhere in the app —
       // no distinct message that would help an attacker distinguish a malformed token from a
       // syntactically valid but unknown one.
@@ -56,6 +64,9 @@ export class PublicQueueController {
         HttpStatus.NOT_FOUND,
       );
     }
+
+    // Approved but not yet published: no services or counts from the unpublished shop.
+    if (salon.status === SalonStatus.PENDING) return comingSoonInfo(salon.name);
 
     const queueAvailable = this.tokenService.isQueueAvailable(salon);
     const [services, waitingCount] = await Promise.all([

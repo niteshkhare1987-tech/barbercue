@@ -32,6 +32,7 @@ import {
 import { assertOnboardingTransition } from './onboarding-transitions';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
 import { OnboardingDuplicatesService } from './onboarding-duplicates.service';
+import { newPublicQueueToken } from '../public-queue/public-queue-token.service';
 
 type Db = PrismaService | Prisma.TransactionClient;
 type EmployeeProfileRow = {
@@ -499,6 +500,11 @@ export class OnboardingService {
             submittedAt: now,
             firstSubmittedAt: app.firstSubmittedAt ?? now,
             changeRequest: Prisma.DbNull,
+            // The shop's queue QR exists from the first submit so it can be printed at once.
+            // Kept as-is on every resubmit; approval copies it onto the salon.
+            ...(app.publicQueueToken
+              ? {}
+              : { publicQueueToken: newPublicQueueToken() }),
           },
         });
         await writeStatusHistory(

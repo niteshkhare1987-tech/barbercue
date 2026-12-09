@@ -3,7 +3,7 @@ import { SessionAudience, type AuthenticatedUser } from '@barbercue/shared';
 
 describe('PublicQueueController', () => {
   let controller: PublicQueueController;
-  let tokenService: { resolveToken: jest.Mock; isQueueAvailable: jest.Mock; getOrCreateToken: jest.Mock; buildPublicQueueUrl: jest.Mock };
+  let tokenService: { resolveToken: jest.Mock; resolvePendingApplication: jest.Mock; isQueueAvailable: jest.Mock; getOrCreateToken: jest.Mock; buildPublicQueueUrl: jest.Mock };
   let queueService: { joinWalkIn: jest.Mock };
   let salonAccess: { assertAccessOrAdminAccess: jest.Mock };
   let prisma: { service: { findMany: jest.Mock }; queueEntry: { count: jest.Mock } };
@@ -11,6 +11,7 @@ describe('PublicQueueController', () => {
   beforeEach(() => {
     tokenService = {
       resolveToken: jest.fn(),
+      resolvePendingApplication: jest.fn().mockResolvedValue(null),
       isQueueAvailable: jest.fn(),
       getOrCreateToken: jest.fn(),
       buildPublicQueueUrl: jest.fn(),
@@ -65,6 +66,30 @@ describe('PublicQueueController', () => {
 
       expect(result.queueAvailable).toBe(false);
       expect(result.salonName).toBe('Fresh Cuts');
+    });
+
+    it('shows "coming soon" for a QR reserved at onboarding submit, before any salon exists', async () => {
+      tokenService.resolveToken.mockResolvedValue(null);
+      tokenService.resolvePendingApplication.mockResolvedValue({ salonName: 'Fresh Cuts', status: 'SUBMITTED', salonId: null });
+
+      await expect(controller.getInfo('submit-token')).resolves.toEqual({
+        salonName: 'Fresh Cuts',
+        queueAvailable: false,
+        comingSoon: true,
+        services: [],
+        waitingCount: 0,
+        estimatedWaitMinutes: null,
+      });
+    });
+
+    it('shows "coming soon" without services or counts for an approved but unpublished salon', async () => {
+      tokenService.resolveToken.mockResolvedValue({ id: 's1', name: 'Fresh Cuts', status: 'PENDING' });
+
+      const result = await controller.getInfo('valid-token');
+
+      expect(result).toMatchObject({ comingSoon: true, queueAvailable: false, services: [] });
+      expect(prisma.service.findMany).not.toHaveBeenCalled();
+      expect(prisma.queueEntry.count).not.toHaveBeenCalled();
     });
 
     it('only queries active services for the resolved salon', async () => {

@@ -6,6 +6,7 @@ interface PrismaMock {
     updateMany: jest.Mock;
     findUniqueOrThrow: jest.Mock;
   };
+  salonOnboardingApplication: { findUnique: jest.Mock };
 }
 
 describe('PublicQueueTokenService', () => {
@@ -19,6 +20,7 @@ describe('PublicQueueTokenService', () => {
         updateMany: jest.fn(),
         findUniqueOrThrow: jest.fn(),
       },
+      salonOnboardingApplication: { findUnique: jest.fn() },
     };
     service = new PublicQueueTokenService(prisma as never);
   });
@@ -39,6 +41,31 @@ describe('PublicQueueTokenService', () => {
     it('returns null for an empty token without querying the database', async () => {
       await expect(service.resolveToken('')).resolves.toBeNull();
       expect(prisma.salon.findUnique).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('resolvePendingApplication', () => {
+    it('returns a submitted application whose salon does not exist yet', async () => {
+      const app = { salonName: 'Fresh Cuts', status: 'SUBMITTED', salonId: null };
+      prisma.salonOnboardingApplication.findUnique.mockResolvedValue(app);
+      await expect(service.resolvePendingApplication('tok')).resolves.toBe(app);
+      expect(prisma.salonOnboardingApplication.findUnique).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { publicQueueToken: 'tok' } }),
+      );
+    });
+
+    it.each([
+      ['rejected', { salonName: 'X', status: 'REJECTED', salonId: null }],
+      ['already approved (the salon row owns the token)', { salonName: 'X', status: 'APPROVED', salonId: 's1' }],
+      ['unknown', null],
+    ])('returns null when the application is %s', async (_label, app) => {
+      prisma.salonOnboardingApplication.findUnique.mockResolvedValue(app);
+      await expect(service.resolvePendingApplication('tok')).resolves.toBeNull();
+    });
+
+    it('returns null for an empty token without querying the database', async () => {
+      await expect(service.resolvePendingApplication('')).resolves.toBeNull();
+      expect(prisma.salonOnboardingApplication.findUnique).not.toHaveBeenCalled();
     });
   });
 

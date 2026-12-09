@@ -1727,6 +1727,9 @@ export interface PublicQueueServiceOptionDto {
 export interface PublicQueueInfoDto {
   salonName: string;
   queueAvailable: boolean;
+  // True when the QR belongs to a shop that is not live yet (onboarding submitted, or approved
+  // but unpublished). services is then empty and the page shows "coming soon".
+  comingSoon?: boolean;
   services: PublicQueueServiceOptionDto[];
   waitingCount: number;
   estimatedWaitMinutes: number | null;

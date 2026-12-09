@@ -97,6 +97,8 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
           <p role="status">Loading shop queue…</p>
         ) : entry ? (
           <QueueStatusPanel entry={entry} guestAccessToken={guestAccessToken} onEntryChange={setEntry} />
+        ) : info?.comingSoon ? (
+          <p role="status">This shop is coming soon to FastQue. Its Live Queue will open here once the shop is live.</p>
         ) : !info || !info.queueAvailable ? (
           <p role="alert">{error ?? "The shop's Live Queue is unavailable right now."}</p>
         ) : (

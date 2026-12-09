@@ -3871,6 +3871,10 @@ model SalonOnboardingApplication {
   lead                       EmployeeCrmLead      @relation(fields: [leadId], references: [id], onDelete: Restrict)
   salonId                    String?              @unique
   salon                      Salon?               @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  // The shop's customer queue QR token, reserved when the employee first submits (so the QR can
+  // be printed and installed straight away). Approval copies it onto Salon.publicQueueToken, so
+  // the printed QR keeps working; it is never regenerated. Same random format as the salon column.
+  publicQueueToken           String?              @unique
   assignedEmployeeId         String
   assignedEmployee           EmployeeProfile      @relation(fields: [assignedEmployeeId], references: [id], onDelete: Restrict)
   createdByUserId            String

@@ -10,6 +10,7 @@ import {
   type OnboardingMediaDto,
   type OnboardingServiceDto,
 } from '@barbercue/shared';
+import { buildPublicQueueUrl } from '../public-queue/public-queue-token.service';
 import { maskPhone } from '../admin/admin-monitoring.service';
 
 export const APPLICATION_INCLUDE = {
@@ -23,7 +24,7 @@ export const APPLICATION_INCLUDE = {
       employeeProfile: { select: { fullName: true } },
     },
   },
-  salon: { select: { publicId: true } },
+  salon: { select: { publicId: true, publicQueueToken: true } },
   hours: { orderBy: { dayOfWeek: 'asc' } },
   services: { orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] },
   media: {
@@ -177,6 +178,13 @@ export function completenessOf(app: ApplicationWithRelations) {
   });
 }
 
+/** The shop's queue QR link: the salon's once it exists, else the one reserved at submit. */
+function queueUrlOf(app: ApplicationWithRelations): string | null {
+  if (app.status === 'REJECTED') return null;
+  const token = app.salon?.publicQueueToken ?? app.publicQueueToken;
+  return token ? buildPublicQueueUrl(token) : null;
+}
+
 export function toApplicationDto(
   app: ApplicationWithRelations,
   opts: { audience: 'employee' | 'admin'; canEdit: boolean },
@@ -189,6 +197,7 @@ export function toApplicationDto(
     leadId: app.leadId,
     salonId: app.salonId,
     salonPublicId: app.salon?.publicId ?? null,
+    publicQueueUrl: queueUrlOf(app),
     assignedEmployee: {
       id: app.assignedEmployee.id,
       fullName: app.assignedEmployee.fullName,

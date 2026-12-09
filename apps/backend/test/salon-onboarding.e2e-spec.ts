@@ -307,6 +307,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(res.body.reference).toMatch(/^FQ-ONB-\d{4}-\d{6}$/);
     expect(res.body.postalCode).toBeNull();
     expect(res.body.genderCategory).toBeNull();
+    // Drafts get no customer queue QR; it is reserved at first submit.
+    expect(res.body.publicQueueUrl).toBeNull();
     ids.draft = res.body.id;
     const lead = await prisma.employeeCrmLead.findUnique({
       where: { id: res.body.leadId },
@@ -569,6 +571,23 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .send({})
       .expect(201);
     expect(sub.body.status).toBe('SUBMITTED');
+    // The queue QR exists from submit, before review or approval, and opens "coming soon".
+    ids.qrToken = (
+      await prisma.salonOnboardingApplication.findUniqueOrThrow({
+        where: { id: ids.main },
+      })
+    ).publicQueueToken as string;
+    expect(ids.qrToken).toMatch(/^[0-9a-f]{48}$/);
+    expect(sub.body.publicQueueUrl).toMatch(new RegExp(`/q/${ids.qrToken}$`));
+    const comingSoon = await api('get', `public-queue/${ids.qrToken}`).expect(
+      200,
+    );
+    expect(comingSoon.body).toMatchObject({
+      comingSoon: true,
+      queueAvailable: false,
+      services: [],
+      waitingCount: 0,
+    });
     await api('patch', `employee/onboarding/${ids.main}`, tok.empA)
       .send({ chairCount: 3 })
       .expect(409);
@@ -699,6 +718,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .expect(201);
     expect(resub.body.status).toBe('RESUBMITTED');
     expect(resub.body.changeRequest).toBeNull();
+    // Resubmitting keeps the QR already printed.
+    expect(resub.body.publicQueueUrl).toBe(sub.body.publicQueueUrl);
+    expect(
+      (
+        await prisma.salonOnboardingApplication.findUniqueOrThrow({
+          where: { id: ids.main },
+        })
+      ).publicQueueToken,
+    ).toBe(ids.qrToken);
   });
 
   // 23: employees cannot approve, and nobody approves their own application
@@ -794,6 +822,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       include: { services: true, operatingHours: true, chairs: true },
     });
     expect(salon.status).toBe('PENDING');
+    // Approval reuses the QR reserved at submit; the PENDING shop still shows "coming soon".
+    expect(salon.publicQueueToken).toBe(ids.qrToken);
+    expect(approved.body.application.publicQueueUrl).toMatch(
+      new RegExp(`/q/${ids.qrToken}$`),
+    );
+    const pendingInfo = await api('get', `public-queue/${ids.qrToken}`).expect(
+      200,
+    );
+    expect(pendingInfo.body).toMatchObject({ comingSoon: true, services: [] });
     expect(salon.showPhoneToCustomers).toBe(false);
     expect(salon.services).toHaveLength(2);
     expect(salon.operatingHours).toHaveLength(7);
@@ -932,6 +969,16 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     ).expect(200);
     expect(detail.body.status).toBe('READY_TO_PUBLISH');
     expect(detail.body.invitations[0]).toMatchObject({ status: 'ACCEPTED' });
+    // Owner activation does not mint a second QR: the dashboard returns the submit-time one.
+    const ownerToken = app
+      .get(TokenService)
+      .signAccessToken(ids.owner, [Role.SALON_OWNER], SessionAudience.STAFF);
+    const ownerQr = await api(
+      'get',
+      `dashboard/salons/${ids.salon}/queue-qr`,
+      ownerToken,
+    ).expect(200);
+    expect(ownerQr.body.publicQueueToken).toBe(ids.qrToken);
     expect(
       await prisma.notification.count({
         where: { userId: ids.admin, type: 'onboarding.owner_activated' },
@@ -1005,7 +1052,16 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(rej.body).toMatchObject({
       status: 'REJECTED',
       rejectionReason: 'Duplicate of an existing branch application',
+      publicQueueUrl: null,
     });
+    // A rejected application's QR shows the generic "no longer available" page.
+    const rejectedToken = (
+      await prisma.salonOnboardingApplication.findUniqueOrThrow({
+        where: { id: ids.dupe },
+      })
+    ).publicQueueToken as string;
+    expect(rejectedToken).toBeTruthy();
+    await api('get', `public-queue/${rejectedToken}`).expect(404);
     expect(
       await prisma.notification.count({
         where: { userId: ids.empB, type: 'onboarding.rejected' },

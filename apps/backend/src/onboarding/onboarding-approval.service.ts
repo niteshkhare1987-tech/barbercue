@@ -31,6 +31,7 @@ import {
 import { dateToTime } from './onboarding.mapper';
 import { onboardingNotFound, writeStatusHistory } from './onboarding.service';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
+import { newPublicQueueToken } from '../public-queue/public-queue-token.service';
 
 const GENDER_TO_SALON_TYPE = {
   MEN: SalonType.GENTS,
@@ -270,6 +271,13 @@ export class OnboardingApprovalService {
     const addressLine = [app.shopNumber, app.buildingName, app.streetAddress]
       .filter(Boolean)
       .join(', ');
+    const queueToken = app.publicQueueToken ?? newPublicQueueToken();
+    if (!app.publicQueueToken) {
+      await tx.salonOnboardingApplication.update({
+        where: { id },
+        data: { publicQueueToken: queueToken },
+      });
+    }
     const salon = await tx.salon.create({
       data: {
         ownerUserId: owner.id,
@@ -294,6 +302,9 @@ export class OnboardingApprovalService {
           : SalonType.UNISEX,
         status: 'PENDING',
         shopPhotoRequirementGrandfathered: false,
+        // Reuse the QR reserved at submit so a QR printed then keeps working. Applications
+        // submitted before tokens were reserved get one here, the same for both rows.
+        publicQueueToken: queueToken,
       },
       select: { id: true },
     });

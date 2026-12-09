@@ -17,6 +17,7 @@ import { ApiError, apiFetch } from "../../../../../../lib/api";
 import { useAuth } from "../../../../../../lib/auth-context";
 import { ADMIN_ONBOARDING, WEEK_DAYS, formatInr } from "../../../../../../lib/onboarding";
 import { PrivateImage } from "../../../../../../components/onboarding/PrivateImage";
+import { OnboardingQueueQr } from "../../../../../../components/onboarding/OnboardingQueueQr";
 import { Button, LinkButton } from "../../../../../../components/ui/Button";
 import styles from "../../admin.module.css";
 import local from "../onboarding-admin.module.css";
@@ -562,6 +563,13 @@ export default function AdminOnboardingReviewPage() {
               </ul>
             )}
           </section>
+
+          {app.publicQueueUrl && (
+            <section className={local.card}>
+              <h2>Customer queue QR</h2>
+              <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
+            </section>
+          )}
 
           {(app.salonId || latestInvite) && (
             <section className={local.card}>

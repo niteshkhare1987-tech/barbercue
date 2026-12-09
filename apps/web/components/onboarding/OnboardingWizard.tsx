@@ -23,6 +23,7 @@ import {
   type OnboardingMediaCategory,
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../lib/api";
+import { OnboardingQueueQr } from "./OnboardingQueueQr";
 import {
   EMPLOYEE_ONBOARDING,
   ONBOARDING_STEPS,
@@ -497,6 +498,7 @@ export function OnboardingWizard({ applicationId }: Props) {
           Submitted for review as <span className={styles.ref}>{app.reference}</span>. The application is now read-only
           until the FastQue team reviews it.
         </p>
+        {app.publicQueueUrl && <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />}
         <div className={base.quickActions}>
           <Link className={base.primaryButton} href="/employee/onboarding">Back to Salon Onboarding</Link>
           <Link className={base.secondaryButton} href="/employee/onboarding/new">Start another</Link>
@@ -525,6 +527,11 @@ export function OnboardingWizard({ applicationId }: Props) {
           {app.status === "REJECTED"
             ? `Rejected: ${app.rejectionReason ?? "no reason recorded"}`
             : "This application is with the review team and is read-only. You can edit it again if changes are requested."}
+        </div>
+      )}
+      {app.publicQueueUrl && (
+        <div className={styles.callout}>
+          <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
         </div>
       )}
       {app.changeRequest && app.status === "CHANGES_REQUESTED" && (
