@@ -26,3 +26,4 @@ Each row's estimate is written **before** its call is made. The actual cost come
 | — | 2026-12-08 | (free model-metadata checks only) | — | $0.00 | $0.00 | $0.00 | key OK; Veo ids 404 |
 | 1 | 2026-12-09 05:51 | 1 precision-cut | 6s 1080p 16:9 | $0.688 | $0.688 | $0.00 | not sent: SDK import failed on Windows before the request (script bug, fixed) |
 | 2 | 2026-12-09 05:52 | 1 precision-cut | 6s 1080p 16:9 | $0.688 | $0.688 | $0.00 | rejected: 429, key's project is on the Free Tier (limit 0 requests/day); no video generated |
+| 3 | 2026-12-09 05:58 | 1 precision-cut | 6s 1080p 16:9 | $0.688 | $0.688 | $0.640 (234 in / 52,128 video / 1,197 thinking tok) | ok, 61s, shot-1-precision-cut-1080p-16x9-r3.mp4 |

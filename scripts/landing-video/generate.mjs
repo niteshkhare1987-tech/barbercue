@@ -134,7 +134,9 @@ try {
   if (usage) {
     const out = usage.total_output_tokens ?? 0;
     const inp = usage.total_input_tokens ?? 0;
-    actualCell = `$${((out * USD_PER_M_VIDEO_OUT + inp * USD_PER_M_INPUT) / 1e6).toFixed(3)} (${inp} in / ${out} out tok)`;
+    const think = usage.total_thought_tokens ?? 0;
+    // Thinking tokens are billed as output; priced at the higher video rate to stay conservative.
+    actualCell = `$${(((out + think) * USD_PER_M_VIDEO_OUT + inp * USD_PER_M_INPUT) / 1e6).toFixed(3)} (${inp} in / ${out} video / ${think} thinking tok)`;
     console.log("Usage:", JSON.stringify(usage));
   }
   let bytes;
