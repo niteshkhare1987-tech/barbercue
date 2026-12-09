@@ -1,0 +1,26 @@
+# Landing video — API spend ledger
+
+Approved budget: **US$25.00**. No secrets in this file.
+
+## Official pricing (checked 2026-12-08)
+
+The model page (aistudio.google.com/docs/models/gemini-omni-flash) lists these prices for `gemini-omni-1.2-flash` on the paid tier:
+
+- **Input:** $1.50 per 1M tokens (text, image or video).
+- **Video output:** $12.00 per 1M tokens, thinking tokens included.
+- **Video tokens per second:**
+  - 360p: 1,931 tokens/s (~$0.023/s)
+  - 720p: 5,792 tokens/s (~$0.07/s)
+  - 1080p (upscaled): 8,688 tokens/s (~$0.104/s)
+  - 4K (upscaled): 17,376 tokens/s (~$0.209/s)
+- **Free tier:** "Not available". Rate limits are "Not supported" on the free tier, so billing is required.
+
+The formula for 1080p is: estimate = seconds × 8,688 × $12 / 1M, plus prompt input (≈ $0.001), plus thinking tokens (unknown, so we allow a +10% margin).
+
+## Ledger
+
+Each row's estimate is written **before** its call is made. The actual cost comes from the response's `usage` tokens, if the response returns them.
+
+| # | When (UTC) | Clip | Settings | Estimate | Running est. total | Actual (from usage) | Result |
+|---|------------|------|----------|----------|--------------------|---------------------|--------|
+| — | 2026-12-08 | (free model-metadata checks only) | — | $0.00 | $0.00 | $0.00 | key OK; Veo ids 404 |

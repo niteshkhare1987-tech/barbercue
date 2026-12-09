@@ -1,0 +1,32 @@
+{
+  "model": "gemini-omni-1.2-flash",
+  "resolution": "1080p",
+  "aspect_ratio": "16:9",
+  "style": "Photorealistic cinematic commercial footage, shot on a high-end cinema camera with anamorphic lenses, shallow depth of field, soft creamy bokeh, 24fps, gentle film grain. Night-time premium Indian salon interior with a deep black and charcoal base; warm tungsten pendant lights, glowing round mirrors with gold rims, accent light in magenta-pink (#f2295c), coral-orange (#ff7a3d) and soft violet on shelves and walls; brushed gold details. Smooth slow camera movement, no cuts. All people are fictional adults. No text, no captions, no logos, no signage, no watermarks, no numbers on screen. No dialogue and no music; quiet ambient room tone only. Keep the main action in the right two-thirds of the frame and near the vertical centre.",
+  "shots": [
+    {
+      "id": 1,
+      "name": "precision-cut",
+      "duration": "6s",
+      "prompt": "A skilled Indian barber in a dark apron performs a precise scissor-over-comb haircut on a relaxed, smiling Indian man in a black cape, seated in a leather barber chair. Slow push-in from a medium shot to a close shot of the scissors and freshly cut hair, tiny hair clippings catching the warm light."
+    },
+    {
+      "id": 2,
+      "name": "blow-dry-style",
+      "duration": "6s",
+      "prompt": "An Indian hair stylist blow-dries and round-brushes a young Indian woman's long, glossy dark hair in front of a large glowing round mirror with a gold rim. The hair lifts and flows in slow motion with an orange and coral rim light. Slow orbit around the chair."
+    },
+    {
+      "id": 3,
+      "name": "beauty-care",
+      "duration": "6s",
+      "prompt": "A calm Indian beauty therapist gives a soothing facial and gentle head massage to an Indian woman lying on a treatment bed in a dim, luxurious spa room with candle-warm golden light and a soft violet background glow. Slow lateral dolly, serene mood."
+    },
+    {
+      "id": 4,
+      "name": "the-reveal",
+      "duration": "6s",
+      "prompt": "An Indian man with a fresh skin fade and neatly styled beard turns from the mirror, delighted, and smiles; the Indian barber behind him smiles back. Slow pull-back to a wide shot of the whole elegantly lit salon with magenta and gold accents, ending on a calm, darker frame suitable for a seamless loop."
+    }
+  ]
+}
