@@ -27,3 +27,6 @@ Each row's estimate is written **before** its call is made. The actual cost come
 | 1 | 2026-12-09 05:51 | 1 precision-cut | 6s 1080p 16:9 | $0.688 | $0.688 | $0.00 | not sent: SDK import failed on Windows before the request (script bug, fixed) |
 | 2 | 2026-12-09 05:52 | 1 precision-cut | 6s 1080p 16:9 | $0.688 | $0.688 | $0.00 | rejected: 429, key's project is on the Free Tier (limit 0 requests/day); no video generated |
 | 3 | 2026-12-09 05:58 | 1 precision-cut | 6s 1080p 16:9 | $0.688 | $0.688 | $0.640 (234 in / 52,128 video / 1,197 thinking tok) | ok, 61s, shot-1-precision-cut-1080p-16x9-r3.mp4 |
+| 4 | 2026-12-09 06:03 | 2 blow-dry-style | 6s 1080p 16:9 | $0.688 | $1.376 | $0.637 (228 in / 52128 video / 928 thinking tok) | ok, 80s, shot-2-blow-dry-style-1080p-16x9-r4.mp4 |
+| 5 | 2026-12-09 06:04 | 3 beauty-care | 6s 1080p 16:9 | $0.688 | $2.064 | $0.636 (219 in / 52128 video / 878 thinking tok) | ok, 55s, shot-3-beauty-care-1080p-16x9-r5.mp4 |
+| 6 | 2026-12-09 06:05 | 4 the-reveal | 6s 1080p 16:9 | $0.688 | $2.752 | $0.636 (233 in / 52128 video / 883 thinking tok) | ok, 52s, shot-4-the-reveal-1080p-16x9-r6.mp4 |
