@@ -19,7 +19,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "..", "..");
@@ -61,7 +61,7 @@ function runningTotal() {
   let total = 0;
   for (const line of readFileSync(ledgerPath, "utf8").split("\n")) {
     const cells = line.split("|").map((c) => c.trim());
-    if (cells.length < 9 || !/^\d+$/.test(cells[1])) continue;
+    if (cells.length < 9 || !/^\d+$/.test(cells[1]) || /^(not sent|rejected)/.test(cells[8])) continue;
     total += Number(cells[5].replace("$", "")) || 0;
   }
   return total;
@@ -109,16 +109,17 @@ if (!apiKey) {
   process.exit(4);
 }
 
+// Load the SDK. GENAI_MODULE_DIR lets you use an install outside this checkout.
+const require = createRequire(process.env.GENAI_MODULE_DIR ? join(process.env.GENAI_MODULE_DIR, "x.js") : import.meta.url);
+const { GoogleGenAI } = await import(pathToFileURL(require.resolve("@google/genai")).href);
+const ai = new GoogleGenAI({ apiKey });
+
 // Write the estimate to the ledger before the call.
 const rowNo = (readFileSync(ledgerPath, "utf8").match(/^\| \d+ \|/gm) || []).length + 1;
 const stamp = new Date().toISOString().replace("T", " ").slice(0, 16);
 const pendingRow = `| ${rowNo} | ${stamp} | ${shot.id} ${shot.name} | ${seconds}s ${resolution} ${aspectRatio} | $${estimate.toFixed(3)} | $${after.toFixed(3)} | pending | pending |`;
 writeFileSync(ledgerPath, readFileSync(ledgerPath, "utf8").trimEnd() + "\n" + pendingRow + "\n");
 
-// Load the SDK. GENAI_MODULE_DIR lets you use an install outside this checkout.
-const require = createRequire(process.env.GENAI_MODULE_DIR ? join(process.env.GENAI_MODULE_DIR, "x.js") : import.meta.url);
-const { GoogleGenAI } = await import(require.resolve("@google/genai"));
-const ai = new GoogleGenAI({ apiKey });
 
 let actualCell = "n/a";
 let resultCell = "";
@@ -161,7 +162,9 @@ try {
   resultCell = `ok, ${elapsed}s, ${file.split(/[\\/]/).pop()}`;
   console.log(`Saved ${file}`);
 } catch (err) {
-  resultCell = `failed: ${String(err?.message ?? err).replace(/\|/g, "/").slice(0, 120)}`;
+  const status = err?.status ?? err?.code;
+  if (status === 429 || status === 400 || status === 403) actualCell = "$0.00";
+  resultCell = `${status === 429 || status === 400 || status === 403 ? "rejected" : "failed"}: ${String(err?.message ?? err).replace(/\|/g, "/").slice(0, 120)}`;
   console.error(resultCell);
   process.exitCode = 1;
 } finally {
