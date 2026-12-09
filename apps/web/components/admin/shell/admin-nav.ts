@@ -225,6 +225,7 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "location-proposals", label: "Location Proposals", group: "SETTINGS", href: "/dashboard/admin/location-proposals", status: "live" },
   { id: "company-documents", label: "Company Documents", group: "SETTINGS", href: "/dashboard/admin/company-documents", status: "live" },
   { id: "problem-reports", label: "Issue DropBox", group: "SETTINGS", href: "/dashboard/admin/issue-dropbox", status: "live" },
+  { id: "video-studio", label: "AI Video Studio", group: "SETTINGS", href: "/dashboard/admin/video-studio", status: "live" },
   planned("SETTINGS", "alert-thresholds", "Alert & KPI Thresholds", "Admin-editable thresholds (fixed in code today)."),
 ];
 

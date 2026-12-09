@@ -1,0 +1,51 @@
+.page { max-width: 880px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 16px; }
+.title { margin: 0; font-size: 1.7rem; }
+.subtitle { margin: 0 0 10px; font-size: 1.2rem; }
+.lead { margin: 6px 0 0; color: var(--bc-muted); }
+.muted { color: var(--bc-muted); font-size: 0.85rem; margin: 0; }
+.section { display: grid; gap: 4px; }
+.card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--bc-border); border-radius: 14px; background: var(--tv-bg-ffffff, #fff); list-style: none; min-width: 0; }
+.notice { padding: 12px 16px; border-radius: 12px; border: 1px solid #f2c94c; background: rgba(242, 201, 76, 0.12); line-height: 1.5; }
+.budget { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.budget > div { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--bc-border); border-radius: 12px; background: var(--tv-bg-ffffff, #fff); min-width: 0; overflow-wrap: anywhere; }
+.fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.label { font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--bc-border); cursor: pointer; font-weight: 600; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip:focus-within { outline: 2px solid var(--bc-brand-pink, #f2295c); outline-offset: 2px; }
+.chipOn { border-color: transparent; background: var(--bc-brand-gradient, linear-gradient(100deg, #f2295c, #ff7a3d)); color: #fff; }
+.input { width: 100%; padding: 10px 12px; border: 1px solid var(--bc-border); border-radius: 10px; font: inherit; background: inherit; color: inherit; resize: vertical; box-sizing: border-box; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.field input[type="range"] { width: 100%; accent-color: var(--bc-brand-pink, #f2295c); min-height: 40px; }
+.estimate { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px; border-radius: 12px; background: rgba(242, 41, 92, 0.08); }
+.estimate strong { font-size: 1.3rem; }
+.confirm { display: flex; gap: 10px; align-items: center; font-weight: 600; min-height: 40px; }
+.confirm input { width: 20px; height: 20px; accent-color: var(--bc-brand-pink, #f2295c); }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.btn, .btnGhost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; width: fit-content; }
+.btn { border: 0; background: var(--bc-brand-gradient, linear-gradient(100deg, #f2295c, #ff7a3d)); color: #fff; }
+.btnGhost { border: 1px solid var(--bc-border); background: transparent; color: inherit; }
+.btn:disabled, .btnGhost:disabled { opacity: 0.55; cursor: not-allowed; }
+.error { margin: 0; color: #b3261e; }
+.ok { margin: 0; color: #137333; font-weight: 700; }
+.list { display: grid; gap: 12px; margin: 0; padding: 0; }
+.jobHead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.prompt { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pill { padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #eef2ff; color: #4338ca; }
+.pillQUEUED { background: #fff4e5; color: #8a4b00; }
+.pillRUNNING { background: #fde7ef; color: #a3123f; }
+.pillSUCCEEDED { background: #e6f4ea; color: #137333; }
+.pillFAILED { background: #fce8e6; color: #b3261e; }
+.video { width: 100%; max-height: 70vh; border-radius: 12px; background: #000; display: block; }
+.videoTall { width: auto; max-width: 100%; height: min(70vh, 640px); margin: 0 auto; }
+
+:global(html[data-theme="dark"]) .error { color: #ff8a80; }
+:global(html[data-theme="dark"]) .ok { color: #81c995; }
+:global(html[data-theme="dark"]) .notice { background: rgba(242, 201, 76, 0.1); }
+:global(html[data-theme="dark"]) .pill { background: #23264a; color: #c7cdff; }
+:global(html[data-theme="dark"]) .pillQUEUED { background: #3a2a10; color: #ffd28a; }
+:global(html[data-theme="dark"]) .pillRUNNING { background: #3d1424; color: #ff9bb8; }
+:global(html[data-theme="dark"]) .pillSUCCEEDED { background: #12301c; color: #81c995; }
+:global(html[data-theme="dark"]) .pillFAILED { background: #3a1513; color: #ff8a80; }

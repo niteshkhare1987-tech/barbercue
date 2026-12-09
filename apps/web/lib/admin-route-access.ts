@@ -1,4 +1,4 @@
-import { Role, canManageCompanyDocuments, canManageProblemReports, hasAdminPermission } from "@barbercue/shared";
+import { Role, canManageCompanyDocuments, canManageProblemReports, canUseVideoStudio, hasAdminPermission } from "@barbercue/shared";
 
 const INTERNAL_ADMIN_ROLES: ReadonlySet<Role> = new Set([
   Role.PLATFORM_ADMIN,
@@ -71,6 +71,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   if (pathname.startsWith("/dashboard/admin/company-documents")) return canManageCompanyDocuments(roles);
   // FastQue Issue DropBox inbox: mirrors admin/problem-reports/* (PROBLEM_REPORT_ADMIN_ROLES).
   if (pathname.startsWith("/dashboard/admin/issue-dropbox")) return canManageProblemReports(roles);
+  // Every generation is paid, so only the roles the backend allows (platform admin, co-founder).
+  if (pathname.startsWith("/dashboard/admin/video-studio")) return canUseVideoStudio(roles);
   // Salon onboarding review queue: mirrors GET admin/onboarding-applications (decisions stay PLATFORM_ADMIN / CO_FOUNDER server-side).
   if (pathname.startsWith("/dashboard/admin/onboarding-review")) {
     return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
