@@ -725,6 +725,8 @@ model User {
   problemReports ProblemReport[] @relation("ProblemReportReporter")
   // AI Style Gallery (8 Dec): looks the customer brought back from Google AI Mode.
   styleLooks     StyleLook[]
+  videoStudioJobs VideoStudioJob[]
+
   @@map("users")
 }
 
@@ -9286,4 +9288,38 @@ model ProblemReportMessage {
 
   @@index([reportId, createdAt])
   @@map("problem_report_messages")
+}
+
+/// Admin AI Video Studio: one paid Gemini Omni generation. The estimate is stored before Google
+/// is called, and actualCostUsd is filled from Google's token counts. FAILED jobs don't count
+/// against the spend caps, because Google doesn't charge when no video is produced.
+model VideoStudioJob {
+  id                String    @id @default(uuid())
+  createdById       String
+  createdBy         User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  prompt            String    @db.Text
+  situation         String    @db.VarChar(20)
+  aspectRatio       String    @db.VarChar(8)
+  durationSeconds   Int
+  resolution        String    @db.VarChar(8)
+  model             String    @db.VarChar(60)
+  /// QUEUED | RUNNING | SUCCEEDED | FAILED
+  status            String    @default("QUEUED") @db.VarChar(12)
+  estimatedCostUsd  Decimal   @db.Decimal(10, 4)
+  actualCostUsd     Decimal?  @db.Decimal(10, 4)
+  inputTokens       Int?
+  outputTokens      Int?
+  thoughtTokens     Int?
+  videoKey          String?   @db.VarChar(200)
+  videoBytes        Int?
+  publicUrl         String?   @db.VarChar(500)
+  errorMessage      String?   @db.VarChar(300)
+  createdAt         DateTime  @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  publishedAt       DateTime?
+
+  @@index([createdById, createdAt])
+  @@index([status, createdAt])
+  @@map("video_studio_jobs")
 }

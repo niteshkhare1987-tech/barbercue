@@ -49,6 +49,7 @@ import { GrowthModule } from './growth/growth.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
 import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
+import { VideoStudioModule } from './video-studio/video-studio.module';
 import { WorkModule } from './work/work.module';
 import { HomeModule } from './home/home.module';
 import { ConnectModule } from './connect/connect.module';
@@ -106,6 +107,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     OnboardingModule,
     CrmModule,
     VisitorIntelModule,
+    VideoStudioModule,
     AdminModule,
     DashboardBookingsModule,
     DashboardCustomersModule,

@@ -587,6 +587,24 @@ export type AuthErrorCode = (typeof AuthErrorCode)[keyof typeof AuthErrorCode];
 
 // Stable machine-readable error codes for the AI Style Advisor (major-upgrade phase) — same
 // convention as AuthErrorCode/BookingErrorCode.
+// Admin AI Video Studio (admin/video-studio). Never a fake or placeholder video.
+export const VideoStudioErrorCode = {
+  // VIDEO_STUDIO_ENABLED is not "true", or GEMINI_API_KEY is unset.
+  NOT_CONFIGURED: 'VIDEO_STUDIO_NOT_CONFIGURED',
+  // The prompt names a real person, a celebrity, a minor, or other content the studio refuses.
+  PROMPT_REJECTED: 'VIDEO_STUDIO_PROMPT_REJECTED',
+  // The estimate the admin confirmed doesn't match the server's estimate (prices or settings changed).
+  ESTIMATE_MISMATCH: 'VIDEO_STUDIO_ESTIMATE_MISMATCH',
+  DAILY_CAP_REACHED: 'VIDEO_STUDIO_DAILY_CAP_REACHED',
+  MONTHLY_CAP_REACHED: 'VIDEO_STUDIO_MONTHLY_CAP_REACHED',
+  // Too many jobs are already queued or running.
+  BUSY: 'VIDEO_STUDIO_BUSY',
+  JOB_NOT_FOUND: 'VIDEO_STUDIO_JOB_NOT_FOUND',
+  VIDEO_NOT_READY: 'VIDEO_STUDIO_VIDEO_NOT_READY',
+  PUBLISH_FAILED: 'VIDEO_STUDIO_PUBLISH_FAILED',
+} as const;
+export type VideoStudioErrorCode = (typeof VideoStudioErrorCode)[keyof typeof VideoStudioErrorCode];
+
 export const StyleAdvisorErrorCode = {
   // No AiImageProvider is configured (GEMINI_API_KEY unset) — see UnconfiguredAiImageProvider.
   // Never a fake result.
