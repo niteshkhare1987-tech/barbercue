@@ -9418,6 +9418,8 @@ enum RateCardDurationSource {
   LISTED
   // From FastQue's standard service defaults (packages/shared catalog), shown as "Estimated".
   ESTIMATED
+  // Entered or confirmed by the admin reviewer.
+  REVIEWER
   MISSING
 }
 

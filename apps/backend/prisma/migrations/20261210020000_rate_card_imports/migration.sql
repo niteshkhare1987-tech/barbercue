@@ -9,7 +9,7 @@ CREATE TYPE "RateCardImportStatus" AS ENUM ('QUEUED', 'RUNNING', 'SUCCEEDED', 'R
 CREATE TYPE "RateCardPriceKind" AS ENUM ('FIXED', 'RANGE', 'STARTING_AT', 'UNCLEAR');
 
 -- CreateEnum
-CREATE TYPE "RateCardDurationSource" AS ENUM ('LISTED', 'ESTIMATED', 'MISSING');
+CREATE TYPE "RateCardDurationSource" AS ENUM ('LISTED', 'ESTIMATED', 'REVIEWER', 'MISSING');
 
 -- CreateEnum
 CREATE TYPE "RateCardItemStatus" AS ENUM ('PENDING', 'ACCEPTED', 'REJECTED', 'PUBLISHED');

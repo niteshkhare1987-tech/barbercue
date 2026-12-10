@@ -58,12 +58,13 @@ export const RATE_CARD_PRICE_KIND_LABEL: Record<RateCardPriceKind, string> = {
   UNCLEAR: "Unclear — needs review",
 };
 
-export const RateCardDurationSource = { LISTED: "LISTED", ESTIMATED: "ESTIMATED", MISSING: "MISSING" } as const;
+export const RateCardDurationSource = { LISTED: "LISTED", ESTIMATED: "ESTIMATED", REVIEWER: "REVIEWER", MISSING: "MISSING" } as const;
 export type RateCardDurationSource = (typeof RateCardDurationSource)[keyof typeof RateCardDurationSource];
 
 export const RATE_CARD_DURATION_SOURCE_LABEL: Record<RateCardDurationSource, string> = {
   LISTED: "Listed",
   ESTIMATED: "Estimated",
+  REVIEWER: "Set by reviewer",
   MISSING: "Missing",
 };
 
