@@ -4019,6 +4019,7 @@ model SalonOnboardingApplication {
   reviews       SalonOnboardingReview[]
   statusHistory SalonOnboardingStatusHistory[]
   invitations   SalonOnboardingInvitation[]
+  rateCardImports RateCardImport[]
 
   @@index([status, submittedAt])
   @@index([assignedEmployeeId, status])
@@ -4099,6 +4100,7 @@ model SalonOnboardingMedia {
 
   services    SalonOnboardingService[]
   extractions SalonOnboardingExtraction[]
+  rateCardImports RateCardImport[]
 
   // Where/when the photo was taken (with the employee's permission). Private: never copied to
   // public salon photos and never used as the salon's location.
@@ -9386,4 +9388,121 @@ model PremiumPaymentClaim {
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@map("premium_payment_claims")
+}
+
+// ---------- Automatic rate-card extraction (admin review before publishing) ----------
+// When an employee submits an onboarding application, every MENU photo is read in the background
+// by Gemini. Results are DRAFT services an admin edits, accepts or rejects, then publishes to the
+// salon. Nothing is published automatically. See src/onboarding/rate-card/.
+
+enum RateCardImportStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  // The upload is not a salon or spa rate card (reason in rejectionReason).
+  REJECTED
+  FAILED
+  // Extraction is switched off or GEMINI_API_KEY is missing.
+  UNAVAILABLE
+}
+
+enum RateCardPriceKind {
+  FIXED
+  RANGE
+  STARTING_AT
+  // The printed price could not be read with certainty. No price is stored; a reviewer enters it.
+  UNCLEAR
+}
+
+enum RateCardDurationSource {
+  LISTED
+  // From FastQue's standard service defaults (packages/shared catalog), shown as "Estimated".
+  ESTIMATED
+  MISSING
+}
+
+enum RateCardItemStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  PUBLISHED
+}
+
+// One extraction per (application, file content). The unique key makes submit, resubmit and
+// retries idempotent: the same photo is never read or imported twice for one application.
+model RateCardImport {
+  id               String                     @id @default(uuid())
+  applicationId    String
+  application      SalonOnboardingApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  mediaId          String?
+  media            SalonOnboardingMedia?      @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  // SHA-256 of the uploaded file (SalonOnboardingMedia.sha256).
+  sha256           String                     @db.VarChar(64)
+  status           RateCardImportStatus       @default(QUEUED)
+  // Short, safe reason for REJECTED / FAILED / UNAVAILABLE. Never contains provider secrets.
+  statusMessage    String?                    @db.VarChar(500)
+  attempts         Int                        @default(0)
+  // Model requested and the version Google reported serving.
+  model            String?                    @db.VarChar(80)
+  modelVersion     String?                    @db.VarChar(80)
+  inputTokens      Int?
+  // Output tokens including thinking tokens (both are billed at the output rate).
+  outputTokens     Int?
+  // Only set when RATE_CARD_USD_PER_M_INPUT_TOKENS and _OUTPUT_TOKENS are configured; never guessed.
+  estimatedCostUsd Decimal?                   @db.Decimal(10, 6)
+  businessType     String?                    @db.VarChar(20)
+  skippedCount     Int                        @default(0)
+  skippedNames     String[]                   @default([])
+  rawResult        Json?
+  queuedAt         DateTime                   @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  items RateCardDraftService[]
+
+  @@unique([applicationId, sha256])
+  @@index([status, queuedAt])
+  @@map("rate_card_imports")
+}
+
+// An editable draft service. Published only by an admin; publishing creates a Service on the
+// application's salon (FastQue's Salon row is one branch/location) and records its id here.
+model RateCardDraftService {
+  id                 String                 @id @default(uuid())
+  importId           String
+  import             RateCardImport         @relation(fields: [importId], references: [id], onDelete: Cascade)
+  applicationId      String
+  // Normalised name|variant|gender: one row per item per import, so a re-run never duplicates.
+  itemKey            String                 @db.VarChar(260)
+  serviceName        String                 @db.VarChar(120)
+  variant            String?                @db.VarChar(80)
+  category           String?                @db.VarChar(80)
+  gender             OnboardingGender?
+  priceKind          RateCardPriceKind
+  priceMin           Decimal?               @db.Decimal(10, 2)
+  priceMax           Decimal?               @db.Decimal(10, 2)
+  // The price exactly as printed, kept for the reviewer.
+  priceText          String?                @db.VarChar(80)
+  durationMinutes    Int?
+  durationSource     RateCardDurationSource
+  durationText       String?                @db.VarChar(80)
+  // For ESTIMATED: which default it came from, e.g. "Gold Facial (catalog)".
+  durationBasis      String?                @db.VarChar(160)
+  needsReview        Boolean                @default(false)
+  reviewReasons      String[]               @default([])
+  status             RateCardItemStatus     @default(PENDING)
+  sortOrder          Int                    @default(0)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  salonId            String?
+  publishedServiceId String?
+  publishedAt        DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  @@unique([importId, itemKey])
+  @@index([applicationId, status])
+  @@map("rate_card_draft_services")
 }
