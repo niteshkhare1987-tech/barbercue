@@ -1,4 +1,10 @@
-import { HttpStatus, Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import {
   VIDEO_STUDIO_MODEL,
@@ -22,7 +28,10 @@ import {
   VideoGenerationError,
   type VideoGenerationProvider,
 } from './video-generation-provider';
-import { checkVideoStudioPrompt, composeVideoStudioPrompt } from './video-studio-prompt';
+import {
+  checkVideoStudioPrompt,
+  composeVideoStudioPrompt,
+} from './video-studio-prompt';
 
 /** Spend limits, read from env. Only a positive number counts; anything else uses the default. */
 export function videoStudioLimits(env: NodeJS.ProcessEnv = process.env) {
@@ -40,11 +49,21 @@ export function videoStudioLimits(env: NodeJS.ProcessEnv = process.env) {
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 
 /** Start of today and of this month, in India time, as UTC instants. */
-export function istWindowStarts(now: Date): { dayStart: Date; monthStart: Date } {
+export function istWindowStarts(now: Date): {
+  dayStart: Date;
+  monthStart: Date;
+} {
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
-  const day = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate());
+  const day = Date.UTC(
+    ist.getUTCFullYear(),
+    ist.getUTCMonth(),
+    ist.getUTCDate(),
+  );
   const month = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1);
-  return { dayStart: new Date(day - IST_OFFSET_MS), monthStart: new Date(month - IST_OFFSET_MS) };
+  return {
+    dayStart: new Date(day - IST_OFFSET_MS),
+    monthStart: new Date(month - IST_OFFSET_MS),
+  };
 }
 
 /** A RUNNING job older than this is assumed lost (for example, the server restarted mid-call). */
@@ -76,8 +95,11 @@ type JobRow = {
  * use the estimate, except for a job that FAILED with no reported usage: Google doesn't charge
  * when no video is produced.
  */
-export function chargeableUsd(job: Pick<JobRow, 'status' | 'estimatedCostUsd' | 'actualCostUsd'>): number {
-  if (job.actualCostUsd !== null && job.actualCostUsd !== undefined) return Number(job.actualCostUsd);
+export function chargeableUsd(
+  job: Pick<JobRow, 'status' | 'estimatedCostUsd' | 'actualCostUsd'>,
+): number {
+  if (job.actualCostUsd !== null && job.actualCostUsd !== undefined)
+    return Number(job.actualCostUsd);
   if (job.status === 'FAILED') return 0;
   return Number(job.estimatedCostUsd);
 }
@@ -92,7 +114,8 @@ export class VideoStudioService implements OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly privateStorage: PrivateObjectStorageService,
     private readonly publicStorage: ObjectStorageService,
-    @Inject(VIDEO_GENERATION_PROVIDER) private readonly provider: VideoGenerationProvider,
+    @Inject(VIDEO_GENERATION_PROVIDER)
+    private readonly provider: VideoGenerationProvider,
   ) {}
 
   onModuleDestroy() {
@@ -109,7 +132,10 @@ export class VideoStudioService implements OnModuleDestroy {
     }
   }
 
-  async config(userId: string, now = new Date()): Promise<VideoStudioConfigDto> {
+  async config(
+    userId: string,
+    now = new Date(),
+  ): Promise<VideoStudioConfigDto> {
     const limits = videoStudioLimits();
     const spend = await this.spend(userId, now);
     return {
@@ -122,11 +148,21 @@ export class VideoStudioService implements OnModuleDestroy {
     };
   }
 
-  private async spend(userId: string, now: Date, tx: Pick<PrismaService, 'videoStudioJob'> = this.prisma) {
+  private async spend(
+    userId: string,
+    now: Date,
+    tx: Pick<PrismaService, 'videoStudioJob'> = this.prisma,
+  ) {
     const { dayStart, monthStart } = istWindowStarts(now);
     const rows = await tx.videoStudioJob.findMany({
       where: { createdAt: { gte: monthStart } },
-      select: { createdById: true, createdAt: true, status: true, estimatedCostUsd: true, actualCostUsd: true },
+      select: {
+        createdById: true,
+        createdAt: true,
+        status: true,
+        estimatedCostUsd: true,
+        actualCostUsd: true,
+      },
     });
     let month = 0;
     let today = 0;
@@ -138,15 +174,26 @@ export class VideoStudioService implements OnModuleDestroy {
     return { today, month };
   }
 
-  async create(userId: string, input: CreateVideoStudioJobInput, now = new Date()): Promise<VideoStudioJobDto> {
+  async create(
+    userId: string,
+    input: CreateVideoStudioJobInput,
+    now = new Date(),
+  ): Promise<VideoStudioJobDto> {
     this.requireEnabled();
 
     const check = checkVideoStudioPrompt(input.prompt);
     if (!check.ok) {
-      throw new AppException(VideoStudioErrorCode.PROMPT_REJECTED, check.reason, HttpStatus.UNPROCESSABLE_ENTITY);
+      throw new AppException(
+        VideoStudioErrorCode.PROMPT_REJECTED,
+        check.reason,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
     }
 
-    const estimate = estimateVideoStudioCostUsd(input.resolution, input.durationSeconds);
+    const estimate = estimateVideoStudioCostUsd(
+      input.resolution,
+      input.durationSeconds,
+    );
     if (Math.abs(estimate - input.confirmedEstimateUsd) > 0.005) {
       throw new AppException(
         VideoStudioErrorCode.ESTIMATE_MISMATCH,
@@ -161,7 +208,9 @@ export class VideoStudioService implements OnModuleDestroy {
       // Serialise cap checks so two admins can't both squeeze under the cap at the same moment.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('video_studio_budget'))`;
 
-      const active = await tx.videoStudioJob.count({ where: { status: { in: ['QUEUED', 'RUNNING'] } } });
+      const active = await tx.videoStudioJob.count({
+        where: { status: { in: ['QUEUED', 'RUNNING'] } },
+      });
       if (active >= limits.maxActiveJobs) {
         throw new AppException(
           VideoStudioErrorCode.BUSY,
@@ -217,18 +266,35 @@ export class VideoStudioService implements OnModuleDestroy {
         data: { status: 'RUNNING', startedAt: new Date() },
       });
       if (claimed.count === 0) return;
-      const job = await this.prisma.videoStudioJob.findUniqueOrThrow({ where: { id: jobId } });
+      const job = await this.prisma.videoStudioJob.findUniqueOrThrow({
+        where: { id: jobId },
+      });
 
       let result;
       try {
         result = await this.provider.generate({
-          prompt: composeVideoStudioPrompt(job.situation as VideoStudioSituation, job.prompt),
+          prompt: composeVideoStudioPrompt(
+            job.situation as VideoStudioSituation,
+            job.prompt,
+          ),
           durationSeconds: job.durationSeconds,
           aspectRatio: job.aspectRatio as VideoStudioAspectRatio,
           resolution: job.resolution as VideoStudioResolution,
         });
       } catch (err) {
-        await this.fail(jobId, err instanceof VideoGenerationError ? err.message : 'The video could not be generated.');
+        if (err instanceof VideoGenerationError) {
+          await this.fail(jobId, err.message);
+        } else {
+          // Not a Google error the provider recognised: keep the type in the log so it can be traced.
+          const name = err instanceof Error ? err.name : typeof err;
+          this.logger.error(
+            `Video studio job ${jobId} failed with an unexpected ${name}.`,
+          );
+          await this.fail(
+            jobId,
+            `The video could not be generated (unexpected ${name}).`,
+          );
+        }
         return;
       }
 
@@ -244,7 +310,8 @@ export class VideoStudioService implements OnModuleDestroy {
           data: {
             status: 'FAILED',
             finishedAt: new Date(),
-            errorMessage: 'The video was made but could not be saved (private storage error).',
+            errorMessage:
+              'The video was made but could not be saved (private storage error).',
             actualCostUsd: actual ?? Number(job.estimatedCostUsd),
             inputTokens: usage?.inputTokens,
             outputTokens: usage?.outputTokens,
@@ -268,8 +335,12 @@ export class VideoStudioService implements OnModuleDestroy {
         },
       });
     } catch (err) {
-      this.logger.error(`Video studio job ${jobId} crashed: ${(err as Error)?.message ?? err}`);
-      await this.fail(jobId, 'The video could not be generated.').catch(() => undefined);
+      this.logger.error(
+        `Video studio job ${jobId} crashed: ${(err as Error)?.message ?? err}`,
+      );
+      await this.fail(jobId, 'The video could not be generated.').catch(
+        () => undefined,
+      );
     } finally {
       this.running.delete(jobId);
     }
@@ -278,7 +349,11 @@ export class VideoStudioService implements OnModuleDestroy {
   private async fail(jobId: string, message: string) {
     await this.prisma.videoStudioJob.updateMany({
       where: { id: jobId, status: { in: ['QUEUED', 'RUNNING'] } },
-      data: { status: 'FAILED', finishedAt: new Date(), errorMessage: message.slice(0, 300) },
+      data: {
+        status: 'FAILED',
+        finishedAt: new Date(),
+        errorMessage: message.slice(0, 300),
+      },
     });
   }
 
@@ -303,12 +378,16 @@ export class VideoStudioService implements OnModuleDestroy {
           status: 'FAILED',
           finishedAt: now,
           actualCostUsd: job.estimatedCostUsd,
-          errorMessage: 'Timed out. Google may still have charged for it, so the estimate is kept against the caps.',
+          errorMessage:
+            'Timed out. Google may still have charged for it, so the estimate is kept against the caps.',
         },
       });
     }
     const queued = await this.prisma.videoStudioJob.findMany({
-      where: { status: 'QUEUED', createdAt: { lt: new Date(now.getTime() - 10_000) } },
+      where: {
+        status: 'QUEUED',
+        createdAt: { lt: new Date(now.getTime() - 10_000) },
+      },
       orderBy: { createdAt: 'asc' },
       select: { id: true },
       take: videoStudioLimits().maxActiveJobs,
@@ -334,15 +413,27 @@ export class VideoStudioService implements OnModuleDestroy {
       where: { id },
       include: { createdBy: { select: { email: true } } },
     });
-    if (!row) throw new AppException(VideoStudioErrorCode.JOB_NOT_FOUND, 'That video job does not exist.', HttpStatus.NOT_FOUND);
+    if (!row)
+      throw new AppException(
+        VideoStudioErrorCode.JOB_NOT_FOUND,
+        'That video job does not exist.',
+        HttpStatus.NOT_FOUND,
+      );
     return row as JobRow;
   }
 
   async video(id: string): Promise<Buffer> {
     const job = await this.find(id);
-    const bytes = job.status === 'SUCCEEDED' && job.videoKey ? await this.privateStorage.get(job.videoKey) : null;
+    const bytes =
+      job.status === 'SUCCEEDED' && job.videoKey
+        ? await this.privateStorage.get(job.videoKey)
+        : null;
     if (!bytes) {
-      throw new AppException(VideoStudioErrorCode.VIDEO_NOT_READY, 'This video is not ready.', HttpStatus.CONFLICT);
+      throw new AppException(
+        VideoStudioErrorCode.VIDEO_NOT_READY,
+        'This video is not ready.',
+        HttpStatus.CONFLICT,
+      );
     }
     return bytes;
   }
@@ -354,7 +445,11 @@ export class VideoStudioService implements OnModuleDestroy {
     const bytes = await this.video(id);
     let url: string;
     try {
-      url = await this.publicStorage.putPublicObject(`video-studio/${id}.mp4`, bytes, 'video/mp4');
+      url = await this.publicStorage.putPublicObject(
+        `video-studio/${id}.mp4`,
+        bytes,
+        'video/mp4',
+      );
     } catch {
       throw new AppException(
         VideoStudioErrorCode.PUBLISH_FAILED,
@@ -387,7 +482,10 @@ export function toDto(r: JobRow): VideoStudioJobDto {
     resolution: r.resolution as VideoStudioResolution,
     status: r.status as VideoStudioJobStatus,
     estimatedCostUsd: Number(r.estimatedCostUsd),
-    actualCostUsd: r.actualCostUsd === null || r.actualCostUsd === undefined ? null : Number(r.actualCostUsd),
+    actualCostUsd:
+      r.actualCostUsd === null || r.actualCostUsd === undefined
+        ? null
+        : Number(r.actualCostUsd),
     errorMessage: r.errorMessage,
     hasVideo: r.status === 'SUCCEEDED' && !!r.videoKey,
     publicUrl: r.publicUrl,
