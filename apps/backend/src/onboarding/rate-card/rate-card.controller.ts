@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import {
   ADMIN_PATHS,
   RATE_CARD_PATHS,
@@ -24,12 +32,20 @@ const RC = RATE_CARD_PATHS.rateCards;
  * admin route (global guards).
  */
 @Controller(BASE)
-@Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.SALES_ADMIN, Role.PLATFORM_VIEWER)
+@Roles(
+  Role.PLATFORM_ADMIN,
+  Role.CO_FOUNDER,
+  Role.SALES_ADMIN,
+  Role.PLATFORM_VIEWER,
+)
 export class RateCardController {
   constructor(private readonly rateCards: RateCardService) {}
 
   @Get(`:id/${RC}`)
-  overview(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+  overview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.rateCards.overview(user, id);
   }
 
@@ -38,7 +54,8 @@ export class RateCardController {
   publish(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
-    @Body(new ZodValidationPipe(rateCardPublishSchema)) body: RateCardPublishInput,
+    @Body(new ZodValidationPipe(rateCardPublishSchema))
+    body: RateCardPublishInput,
   ) {
     return this.rateCards.publish(user, id, body);
   }
@@ -59,7 +76,8 @@ export class RateCardController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('itemId', ParseUUIDPipe) itemId: string,
-    @Body(new ZodValidationPipe(rateCardDraftUpdateSchema)) body: RateCardDraftUpdateInput,
+    @Body(new ZodValidationPipe(rateCardDraftUpdateSchema))
+    body: RateCardDraftUpdateInput,
   ) {
     return this.rateCards.updateItem(user, id, itemId, body);
   }

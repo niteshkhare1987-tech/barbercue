@@ -115,7 +115,9 @@ export function RateCardReviewPanel({ base }: Props) {
   }, [url]);
 
   useEffect(() => {
-    void load();
+    // Deferred one tick (same pattern as the review page) so state updates never run in the effect body.
+    const timer = setTimeout(() => void load(), 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const reading = !!data && busyOf(data.imports);

@@ -28,7 +28,11 @@ import {
   type RateCardReadResult,
   type RateCardReader,
 } from './rate-card-reader';
-import { RateCardParseError, parseRateCardJson } from './rate-card-parser';
+import {
+  RateCardParseError,
+  parseRateCardJson,
+  type ParsedRateCard,
+} from './rate-card-parser';
 
 /** Transient failures (rate limit, 5xx, timeouts) are retried automatically this many times. */
 export const RATE_CARD_MAX_ATTEMPTS = 3;
@@ -45,25 +49,47 @@ type DraftRow = Prisma.RateCardDraftServiceGetPayload<object>;
 
 // Kept local (not imported from admin-onboarding.service / onboarding.service) so OnboardingService
 // can depend on this service without an import cycle. Same rule: PLATFORM_ADMIN and CO_FOUNDER.
-export function canDecideOnboarding(user: Pick<AuthenticatedUser, 'roles'>): boolean {
-  return user.roles.some((r) => r === Role.PLATFORM_ADMIN || r === Role.CO_FOUNDER);
+export function canDecideOnboarding(
+  user: Pick<AuthenticatedUser, 'roles'>,
+): boolean {
+  return user.roles.some(
+    (r) => r === Role.PLATFORM_ADMIN || r === Role.CO_FOUNDER,
+  );
 }
 
 function onboardingNotFound(): AppException {
-  return new AppException(OnboardingErrorCode.NOT_FOUND, 'Onboarding application not found.', HttpStatus.NOT_FOUND);
+  return new AppException(
+    OnboardingErrorCode.NOT_FOUND,
+    'Onboarding application not found.',
+    HttpStatus.NOT_FOUND,
+  );
 }
 
-function rcError(code: string, message: string, status: HttpStatus): AppException {
+function rcError(
+  code: string,
+  message: string,
+  status: HttpStatus,
+): AppException {
   return new AppException(code, message, status);
 }
 
-const dec = (v: Prisma.Decimal | null): string | null => (v === null ? null : v.toFixed(2));
-const decNum = (v: Prisma.Decimal | null): number | null => (v === null ? null : Number(v));
+const dec = (v: Prisma.Decimal | null): string | null =>
+  v === null ? null : v.toFixed(2);
+const decNum = (v: Prisma.Decimal | null): number | null =>
+  v === null ? null : Number(v);
 
-export function isPublishable(row: Pick<DraftRow, 'priceKind' | 'priceMin' | 'priceMax' | 'durationMinutes'>): boolean {
+export function isPublishable(
+  row: Pick<
+    DraftRow,
+    'priceKind' | 'priceMin' | 'priceMax' | 'durationMinutes'
+  >,
+): boolean {
   return (
-    rateCardPriceProblem(row.priceKind as RateCardPriceKind, decNum(row.priceMin), decNum(row.priceMax)) === null &&
-    !!row.durationMinutes
+    rateCardPriceProblem(
+      row.priceKind,
+      decNum(row.priceMin),
+      decNum(row.priceMax),
+    ) === null && !!row.durationMinutes
   );
 }
 
@@ -103,20 +129,27 @@ export function toImportDto(row: ImportWithItems): RateCardImportDto {
     modelVersion: row.modelVersion,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
-    estimatedCostUsd: row.estimatedCostUsd === null ? null : row.estimatedCostUsd.toFixed(6),
+    estimatedCostUsd:
+      row.estimatedCostUsd === null ? null : row.estimatedCostUsd.toFixed(6),
     skippedCount: row.skippedCount,
     skippedNames: row.skippedNames,
     queuedAt: row.queuedAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
     retryable: RATE_CARD_RETRYABLE.includes(row.status),
-    items: [...row.items].sort((a, b) => a.sortOrder - b.sortOrder).map(toDraftDto),
+    items: [...row.items]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map(toDraftDto),
   };
 }
 
 /** The Service row a published draft becomes. Ranges and starting-at prices keep their wording. */
-export function serviceFromDraft(row: DraftRow, salonId: string): Prisma.ServiceUncheckedCreateInput {
+export function serviceFromDraft(
+  row: DraftRow,
+  salonId: string,
+): Prisma.ServiceUncheckedCreateInput {
   const min = Number(row.priceMin);
-  const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  const inr = (n: number) =>
+    `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
   const note =
     row.priceKind === 'RANGE' && row.priceMax !== null
       ? `Price ${inr(min)} – ${inr(Number(row.priceMax))}, depending on the service.`
@@ -176,11 +209,19 @@ export class RateCardService {
       if (!media.length) return [];
       const unique = [...new Map(media.map((m) => [m.sha256, m])).values()];
       await this.prisma.rateCardImport.createMany({
-        data: unique.map((m) => ({ applicationId, mediaId: m.id, sha256: m.sha256 })),
+        data: unique.map((m) => ({
+          applicationId,
+          mediaId: m.id,
+          sha256: m.sha256,
+        })),
         skipDuplicates: true,
       });
       const queued = await this.prisma.rateCardImport.findMany({
-        where: { applicationId, status: 'QUEUED', sha256: { in: unique.map((m) => m.sha256) } },
+        where: {
+          applicationId,
+          status: 'QUEUED',
+          sha256: { in: unique.map((m) => m.sha256) },
+        },
         select: { id: true },
       });
       for (const q of queued) this.runInBackground(q.id);
@@ -196,7 +237,9 @@ export class RateCardService {
   runInBackground(importId: string): void {
     setImmediate(() => {
       this.run(importId).catch((err) =>
-        this.logger.error(`Rate-card import ${importId} crashed: ${err instanceof Error ? err.message : 'unknown'}`),
+        this.logger.error(
+          `Rate-card import ${importId} crashed: ${err instanceof Error ? err.message : 'unknown'}`,
+        ),
       );
     });
   }
@@ -205,27 +248,49 @@ export class RateCardService {
   async run(importId: string): Promise<void> {
     const claimed = await this.prisma.rateCardImport.updateMany({
       where: { id: importId, status: 'QUEUED' },
-      data: { status: 'RUNNING', startedAt: new Date(), attempts: { increment: 1 }, statusMessage: null },
+      data: {
+        status: 'RUNNING',
+        startedAt: new Date(),
+        attempts: { increment: 1 },
+        statusMessage: null,
+      },
     });
     if (!claimed.count) return;
-    const job = await this.prisma.rateCardImport.findUniqueOrThrow({ where: { id: importId } });
+    const job = await this.prisma.rateCardImport.findUniqueOrThrow({
+      where: { id: importId },
+    });
 
     if (!this.reader.configured) {
-      await this.finish(importId, { status: 'UNAVAILABLE', statusMessage: RATE_CARD_NOT_CONFIGURED_MESSAGE });
+      await this.finish(importId, {
+        status: 'UNAVAILABLE',
+        statusMessage: RATE_CARD_NOT_CONFIGURED_MESSAGE,
+      });
       return;
     }
     // The photo may have been removed and uploaded again: any live MENU file with the same hash.
     const media = await this.prisma.salonOnboardingMedia.findFirst({
-      where: { applicationId: job.applicationId, sha256: job.sha256, deletedAt: null, category: 'MENU' },
+      where: {
+        applicationId: job.applicationId,
+        sha256: job.sha256,
+        deletedAt: null,
+        category: 'MENU',
+      },
       orderBy: { createdAt: 'desc' },
     });
     if (!media) {
-      await this.finish(importId, { status: 'FAILED', statusMessage: 'The rate-card photo was removed from the application.' });
+      await this.finish(importId, {
+        status: 'FAILED',
+        statusMessage: 'The rate-card photo was removed from the application.',
+      });
       return;
     }
     const body = await this.storage.get(media.storageKey);
     if (!body) {
-      await this.finish(importId, { status: 'FAILED', statusMessage: 'The rate-card file is missing from storage.', mediaId: media.id });
+      await this.finish(importId, {
+        status: 'FAILED',
+        statusMessage: 'The rate-card file is missing from storage.',
+        mediaId: media.id,
+      });
       return;
     }
 
@@ -233,13 +298,18 @@ export class RateCardService {
     try {
       read = await this.reader.read(body, media.mimeType);
     } catch (err) {
-      const safe = err instanceof RateCardReadError ? err : new RateCardReadError('The rate card could not be read.', true);
+      const safe =
+        err instanceof RateCardReadError
+          ? err
+          : new RateCardReadError('The rate card could not be read.', true);
       const usage = (err as { usage?: RateCardReadResult }).usage;
       // job.attempts already counts this run (incremented by the claim).
       const retry = safe.transient && job.attempts < RATE_CARD_MAX_ATTEMPTS;
       await this.finish(importId, {
         status: retry ? 'QUEUED' : 'FAILED',
-        statusMessage: retry ? `${safe.message} (attempt ${job.attempts} of ${RATE_CARD_MAX_ATTEMPTS})` : safe.message,
+        statusMessage: retry
+          ? `${safe.message} (attempt ${job.attempts} of ${RATE_CARD_MAX_ATTEMPTS})`
+          : safe.message,
         mediaId: media.id,
         ...(usage ? this.usageData(usage) : { model: this.reader.model }),
         ...(retry ? { queuedAt: new Date(), finishedAt: null } : {}),
@@ -248,13 +318,16 @@ export class RateCardService {
     }
 
     const usage = this.usageData(read);
-    let parsed;
+    let parsed: ParsedRateCard;
     try {
       parsed = parseRateCardJson(read.text);
     } catch (err) {
       await this.finish(importId, {
         status: 'FAILED',
-        statusMessage: err instanceof RateCardParseError ? err.message : 'The reader returned an unusable answer.',
+        statusMessage:
+          err instanceof RateCardParseError
+            ? err.message
+            : 'The reader returned an unusable answer.',
         mediaId: media.id,
         ...usage,
       });
@@ -316,7 +389,12 @@ export class RateCardService {
     });
   }
 
-  private usageData(read: Pick<RateCardReadResult, 'model' | 'modelVersion' | 'inputTokens' | 'outputTokens'>) {
+  private usageData(
+    read: Pick<
+      RateCardReadResult,
+      'model' | 'modelVersion' | 'inputTokens' | 'outputTokens'
+    >,
+  ) {
     const cost = rateCardCostUsd(read.inputTokens, read.outputTokens);
     return {
       model: read.model,
@@ -327,7 +405,10 @@ export class RateCardService {
     };
   }
 
-  private async finish(importId: string, data: Prisma.RateCardImportUncheckedUpdateManyInput): Promise<void> {
+  private async finish(
+    importId: string,
+    data: Prisma.RateCardImportUncheckedUpdateManyInput,
+  ): Promise<void> {
     await this.prisma.rateCardImport.updateMany({
       where: { id: importId, status: 'RUNNING' },
       data: { finishedAt: new Date(), ...data },
@@ -339,15 +420,30 @@ export class RateCardService {
   async sweep(now = new Date()): Promise<void> {
     const stale = new Date(now.getTime() - STALE_RUNNING_MS);
     await this.prisma.rateCardImport.updateMany({
-      where: { status: 'RUNNING', startedAt: { lt: stale }, attempts: { gte: RATE_CARD_MAX_ATTEMPTS } },
-      data: { status: 'FAILED', statusMessage: 'Reading timed out.', finishedAt: now },
+      where: {
+        status: 'RUNNING',
+        startedAt: { lt: stale },
+        attempts: { gte: RATE_CARD_MAX_ATTEMPTS },
+      },
+      data: {
+        status: 'FAILED',
+        statusMessage: 'Reading timed out.',
+        finishedAt: now,
+      },
     });
     await this.prisma.rateCardImport.updateMany({
       where: { status: 'RUNNING', startedAt: { lt: stale } },
-      data: { status: 'QUEUED', queuedAt: now, statusMessage: 'Reading was interrupted; it will be retried.' },
+      data: {
+        status: 'QUEUED',
+        queuedAt: now,
+        statusMessage: 'Reading was interrupted; it will be retried.',
+      },
     });
     const due = await this.prisma.rateCardImport.findMany({
-      where: { status: 'QUEUED', queuedAt: { lt: new Date(now.getTime() - QUEUED_PICKUP_MS) } },
+      where: {
+        status: 'QUEUED',
+        queuedAt: { lt: new Date(now.getTime() - QUEUED_PICKUP_MS) },
+      },
       orderBy: { queuedAt: 'asc' },
       take: SWEEP_BATCH,
       select: { id: true },
@@ -356,17 +452,27 @@ export class RateCardService {
       try {
         await this.run(d.id);
       } catch (err) {
-        this.logger.error(`Rate-card sweep failed for ${d.id}: ${err instanceof Error ? err.message : 'unknown'}`);
+        this.logger.error(
+          `Rate-card sweep failed for ${d.id}: ${err instanceof Error ? err.message : 'unknown'}`,
+        );
       }
     }
   }
 
   // ---------- Admin review ----------
 
-  async overview(user: AuthenticatedUser, applicationId: string): Promise<RateCardOverviewDto> {
+  async overview(
+    user: AuthenticatedUser,
+    applicationId: string,
+  ): Promise<RateCardOverviewDto> {
     const app = await this.prisma.salonOnboardingApplication.findUnique({
       where: { id: applicationId },
-      select: { id: true, salonId: true, createdByUserId: true, assignedEmployee: { select: { userId: true } } },
+      select: {
+        id: true,
+        salonId: true,
+        createdByUserId: true,
+        assignedEmployee: { select: { userId: true } },
+      },
     });
     if (!app) throw onboardingNotFound();
     const imports = await this.prisma.rateCardImport.findMany({
@@ -382,11 +488,22 @@ export class RateCardService {
     };
   }
 
-  async retry(user: AuthenticatedUser, applicationId: string, importId: string): Promise<RateCardOverviewDto> {
+  async retry(
+    user: AuthenticatedUser,
+    applicationId: string,
+    importId: string,
+  ): Promise<RateCardOverviewDto> {
     await this.prisma.$transaction(async (tx) => {
       await lockForRateCardEdit(tx, user, applicationId);
-      const job = await tx.rateCardImport.findFirst({ where: { id: importId, applicationId } });
-      if (!job) throw rcError(RateCardErrorCode.NOT_FOUND, 'Rate-card import not found.', HttpStatus.NOT_FOUND);
+      const job = await tx.rateCardImport.findFirst({
+        where: { id: importId, applicationId },
+      });
+      if (!job)
+        throw rcError(
+          RateCardErrorCode.NOT_FOUND,
+          'Rate-card import not found.',
+          HttpStatus.NOT_FOUND,
+        );
       if (!RATE_CARD_RETRYABLE.includes(job.status)) {
         throw rcError(
           RateCardErrorCode.NOT_RETRYABLE,
@@ -398,7 +515,14 @@ export class RateCardService {
       }
       await tx.rateCardImport.update({
         where: { id: importId },
-        data: { status: 'QUEUED', statusMessage: null, attempts: 0, queuedAt: new Date(), startedAt: null, finishedAt: null },
+        data: {
+          status: 'QUEUED',
+          statusMessage: null,
+          attempts: 0,
+          queuedAt: new Date(),
+          startedAt: null,
+          finishedAt: null,
+        },
       });
     });
     this.runInBackground(importId);
@@ -413,8 +537,15 @@ export class RateCardService {
   ): Promise<RateCardDraftServiceDto> {
     return this.prisma.$transaction(async (tx) => {
       await lockForRateCardEdit(tx, user, applicationId);
-      const row = await tx.rateCardDraftService.findFirst({ where: { id: itemId, applicationId } });
-      if (!row) throw rcError(RateCardErrorCode.NOT_FOUND, 'Draft service not found.', HttpStatus.NOT_FOUND);
+      const row = await tx.rateCardDraftService.findFirst({
+        where: { id: itemId, applicationId },
+      });
+      if (!row)
+        throw rcError(
+          RateCardErrorCode.NOT_FOUND,
+          'Draft service not found.',
+          HttpStatus.NOT_FOUND,
+        );
       if (row.status === 'PUBLISHED') {
         throw rcError(
           RateCardErrorCode.ALREADY_PUBLISHED,
@@ -422,33 +553,57 @@ export class RateCardService {
           HttpStatus.CONFLICT,
         );
       }
-      const priceTouched = input.priceKind !== undefined || input.priceMin !== undefined || input.priceMax !== undefined;
-      const kind = (input.priceKind ?? row.priceKind) as RateCardPriceKind;
-      let min = input.priceMin !== undefined ? input.priceMin : decNum(row.priceMin);
-      let max = input.priceMax !== undefined ? input.priceMax : decNum(row.priceMax);
+      const priceTouched =
+        input.priceKind !== undefined ||
+        input.priceMin !== undefined ||
+        input.priceMax !== undefined;
+      const kind: RateCardPriceKind = input.priceKind ?? row.priceKind;
+      let min =
+        input.priceMin !== undefined ? input.priceMin : decNum(row.priceMin);
+      let max =
+        input.priceMax !== undefined ? input.priceMax : decNum(row.priceMax);
       if (kind === 'UNCLEAR') {
         min = null;
         max = null;
       } else if (kind === 'FIXED' || kind === 'STARTING_AT') {
         if (input.priceMax === undefined) max = null;
       }
-      const duration = input.durationMinutes !== undefined ? input.durationMinutes : row.durationMinutes;
+      const duration =
+        input.durationMinutes !== undefined
+          ? input.durationMinutes
+          : row.durationMinutes;
       const status = input.status ?? row.status;
       if (priceTouched && kind !== 'UNCLEAR') {
         const problem = rateCardPriceProblem(kind, min, max);
-        if (problem) throw rcError(RateCardErrorCode.NOT_PUBLISHABLE, problem, HttpStatus.UNPROCESSABLE_ENTITY);
+        if (problem)
+          throw rcError(
+            RateCardErrorCode.NOT_PUBLISHABLE,
+            problem,
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
       }
       if (status === 'ACCEPTED') {
-        const problem = rateCardPriceProblem(kind, min, max) ?? (duration ? null : 'Enter the duration before accepting.');
-        if (problem) throw rcError(RateCardErrorCode.NOT_PUBLISHABLE, problem, HttpStatus.UNPROCESSABLE_ENTITY);
+        const problem =
+          rateCardPriceProblem(kind, min, max) ??
+          (duration ? null : 'Enter the duration before accepting.');
+        if (problem)
+          throw rcError(
+            RateCardErrorCode.NOT_PUBLISHABLE,
+            problem,
+            HttpStatus.UNPROCESSABLE_ENTITY,
+          );
       }
       const name = input.serviceName ?? row.serviceName;
       const updated = await tx.rateCardDraftService.update({
         where: { id: itemId },
         data: {
           serviceName: name,
-          variant: input.variant !== undefined ? input.variant || null : row.variant,
-          category: input.category !== undefined ? input.category || null : row.category,
+          variant:
+            input.variant !== undefined ? input.variant || null : row.variant,
+          category:
+            input.category !== undefined
+              ? input.category || null
+              : row.category,
           gender: input.gender !== undefined ? input.gender : row.gender,
           priceKind: kind,
           priceMin: min,
@@ -456,7 +611,8 @@ export class RateCardService {
           ...(input.durationMinutes !== undefined
             ? {
                 durationMinutes: input.durationMinutes,
-                durationSource: input.durationMinutes === null ? 'MISSING' : 'REVIEWER',
+                durationSource:
+                  input.durationMinutes === null ? 'MISSING' : 'REVIEWER',
                 durationBasis: null,
               }
             : {}),
@@ -500,9 +656,16 @@ export class RateCardService {
         orderBy: [{ importId: 'asc' }, { sortOrder: 'asc' }],
       });
       if (!rows.length) {
-        throw rcError(RateCardErrorCode.NOT_PUBLISHABLE, 'Accept at least one draft service first.', HttpStatus.UNPROCESSABLE_ENTITY);
+        throw rcError(
+          RateCardErrorCode.NOT_PUBLISHABLE,
+          'Accept at least one draft service first.',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
       }
-      const existing = await tx.service.findMany({ where: { salonId }, select: { name: true } });
+      const existing = await tx.service.findMany({
+        where: { salonId },
+        select: { name: true },
+      });
       const taken = new Set(existing.map((s) => normalizeServiceText(s.name)));
       const skippedExisting: string[] = [];
       let published = 0;
@@ -514,10 +677,18 @@ export class RateCardService {
           continue;
         }
         taken.add(key);
-        const service = await tx.service.create({ data: serviceFromDraft(row, salonId), select: { id: true } });
+        const service = await tx.service.create({
+          data: serviceFromDraft(row, salonId),
+          select: { id: true },
+        });
         const marked = await tx.rateCardDraftService.updateMany({
           where: { id: row.id, status: 'ACCEPTED', publishedServiceId: null },
-          data: { status: 'PUBLISHED', publishedServiceId: service.id, salonId, publishedAt: new Date() },
+          data: {
+            status: 'PUBLISHED',
+            publishedServiceId: service.id,
+            salonId,
+            publishedAt: new Date(),
+          },
         });
         if (!marked.count) throw new Error('Draft changed while publishing');
         published += 1;
@@ -532,7 +703,9 @@ function isSubmitter(
   userId: string,
   app: { createdByUserId: string; assignedEmployee: { userId: string } },
 ): boolean {
-  return app.createdByUserId === userId || app.assignedEmployee.userId === userId;
+  return (
+    app.createdByUserId === userId || app.assignedEmployee.userId === userId
+  );
 }
 
 /** Same rule as every onboarding decision: decide roles only, never on your own application. */
@@ -542,14 +715,23 @@ export async function lockForRateCardEdit(
   applicationId: string,
 ) {
   if (!canDecideOnboarding(user)) {
-    throw rcError(RateCardErrorCode.FORBIDDEN, 'You can view rate-card drafts but not change them.', HttpStatus.FORBIDDEN);
+    throw rcError(
+      RateCardErrorCode.FORBIDDEN,
+      'You can view rate-card drafts but not change them.',
+      HttpStatus.FORBIDDEN,
+    );
   }
   const locked = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT id FROM salon_onboarding_applications WHERE id = ${applicationId} FOR UPDATE`;
   if (!locked.length) throw onboardingNotFound();
   const app = await tx.salonOnboardingApplication.findUniqueOrThrow({
     where: { id: applicationId },
-    select: { id: true, salonId: true, createdByUserId: true, assignedEmployee: { select: { userId: true } } },
+    select: {
+      id: true,
+      salonId: true,
+      createdByUserId: true,
+      assignedEmployee: { select: { userId: true } },
+    },
   });
   if (isSubmitter(user.id, app)) {
     throw rcError(

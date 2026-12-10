@@ -1,7 +1,10 @@
 import { Logger } from '@nestjs/common';
 import { ApiError as GeminiApiError, GoogleGenAI } from '@google/genai';
 import { geminiTextModel } from '../../common/gemini-model';
-import { RATE_CARD_PROMPT, RATE_CARD_RESPONSE_SCHEMA } from './rate-card-parser';
+import {
+  RATE_CARD_PROMPT,
+  RATE_CARD_RESPONSE_SCHEMA,
+} from './rate-card-parser';
 
 /**
  * Reads one rate-card image with Gemini on the server, using the same GEMINI_API_KEY as the Admin
@@ -46,19 +49,26 @@ export class UnconfiguredRateCardReader implements RateCardReader {
   readonly configured = false;
   readonly model = null;
   read(): Promise<RateCardReadResult> {
-    return Promise.reject(new RateCardReadError(RATE_CARD_NOT_CONFIGURED_MESSAGE, false));
+    return Promise.reject(
+      new RateCardReadError(RATE_CARD_NOT_CONFIGURED_MESSAGE, false),
+    );
   }
 }
 
 /** The subset of the SDK this reader uses, so specs can pass a fake. */
 export interface GenerateContentLike {
-  models: { generateContent(params: Record<string, unknown>): Promise<unknown> };
+  models: {
+    generateContent(params: Record<string, unknown>): Promise<unknown>;
+  };
 }
 
 interface GenerateResponse {
   text?: string;
   modelVersion?: string;
-  candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
+  candidates?: Array<{
+    finishReason?: string;
+    content?: { parts?: Array<{ text?: string }> };
+  }>;
   usageMetadata?: {
     promptTokenCount?: number;
     candidatesTokenCount?: number;
@@ -69,14 +79,35 @@ interface GenerateResponse {
 /** Turns an SDK error into a short message with no request details, key or response body. */
 export function describeRateCardError(err: unknown): RateCardReadError {
   const status = err instanceof GeminiApiError ? err.status : undefined;
-  if (status === 429) return new RateCardReadError('Google rate limit or quota reached. It will be retried.', true);
-  if (status === 400) return new RateCardReadError('Google refused the image (unsupported or unreadable).', false);
+  if (status === 429)
+    return new RateCardReadError(
+      'Google rate limit or quota reached. It will be retried.',
+      true,
+    );
+  if (status === 400)
+    return new RateCardReadError(
+      'Google refused the image (unsupported or unreadable).',
+      false,
+    );
   if (status === 401 || status === 403)
-    return new RateCardReadError('Google did not accept the server API key for this model.', false);
-  if (status === 404) return new RateCardReadError('The configured Gemini model is not available.', false);
+    return new RateCardReadError(
+      'Google did not accept the server API key for this model.',
+      false,
+    );
+  if (status === 404)
+    return new RateCardReadError(
+      'The configured Gemini model is not available.',
+      false,
+    );
   if (status !== undefined && status >= 500)
-    return new RateCardReadError(`Google had a temporary error (status ${status}). It will be retried.`, true);
-  return new RateCardReadError('Could not reach Google. It will be retried.', true);
+    return new RateCardReadError(
+      `Google had a temporary error (status ${status}). It will be retried.`,
+      true,
+    );
+  return new RateCardReadError(
+    'Could not reach Google. It will be retried.',
+    true,
+  );
 }
 
 export class GeminiRateCardReader implements RateCardReader {
@@ -86,7 +117,9 @@ export class GeminiRateCardReader implements RateCardReader {
   constructor(
     apiKey: string,
     readonly model: string,
-    private readonly client: GenerateContentLike = new GoogleGenAI({ apiKey }) as unknown as GenerateContentLike,
+    private readonly client: GenerateContentLike = new GoogleGenAI({
+      apiKey,
+    }) as unknown as GenerateContentLike,
   ) {}
 
   async read(image: Buffer, mimeType: string): Promise<RateCardReadResult> {
@@ -117,12 +150,15 @@ export class GeminiRateCardReader implements RateCardReader {
       throw safe;
     }
     const text =
-      response.candidates?.[0]?.content?.parts?.find((p) => typeof p.text === 'string')?.text ??
+      response.candidates?.[0]?.content?.parts?.find(
+        (p) => typeof p.text === 'string',
+      )?.text ??
       response.text ??
       '';
     const usage = response.usageMetadata;
     const output =
-      usage?.candidatesTokenCount === undefined && usage?.thoughtsTokenCount === undefined
+      usage?.candidatesTokenCount === undefined &&
+      usage?.thoughtsTokenCount === undefined
         ? null
         : (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0);
     const result: RateCardReadResult = {
@@ -152,11 +188,16 @@ export function rateCardModel(env: NodeJS.ProcessEnv = process.env): string {
   return env.RATE_CARD_GEMINI_MODEL?.trim() || geminiTextModel(env);
 }
 
-export function rateCardReaderFromEnv(env: NodeJS.ProcessEnv = process.env): RateCardReader {
+export function rateCardReaderFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): RateCardReader {
   // Its own switch: the key exists for other features (video studio), and each read is billed.
-  if (env.ONBOARDING_RATE_CARD_EXTRACTION_ENABLED !== 'true') return new UnconfiguredRateCardReader();
+  if (env.ONBOARDING_RATE_CARD_EXTRACTION_ENABLED !== 'true')
+    return new UnconfiguredRateCardReader();
   const key = env.GEMINI_API_KEY?.trim();
-  return key ? new GeminiRateCardReader(key, rateCardModel(env)) : new UnconfiguredRateCardReader();
+  return key
+    ? new GeminiRateCardReader(key, rateCardModel(env))
+    : new UnconfiguredRateCardReader();
 }
 
 /**
@@ -171,7 +212,22 @@ export function rateCardCostUsd(
   const inPrice = Number(env.RATE_CARD_USD_PER_M_INPUT_TOKENS ?? '');
   const outPrice = Number(env.RATE_CARD_USD_PER_M_OUTPUT_TOKENS ?? '');
   if (inputTokens === null || outputTokens === null) return null;
-  if (!env.RATE_CARD_USD_PER_M_INPUT_TOKENS || !env.RATE_CARD_USD_PER_M_OUTPUT_TOKENS) return null;
-  if (!Number.isFinite(inPrice) || !Number.isFinite(outPrice) || inPrice < 0 || outPrice < 0) return null;
-  return Math.round(((inputTokens * inPrice + outputTokens * outPrice) / 1_000_000) * 1_000_000) / 1_000_000;
+  if (
+    !env.RATE_CARD_USD_PER_M_INPUT_TOKENS ||
+    !env.RATE_CARD_USD_PER_M_OUTPUT_TOKENS
+  )
+    return null;
+  if (
+    !Number.isFinite(inPrice) ||
+    !Number.isFinite(outPrice) ||
+    inPrice < 0 ||
+    outPrice < 0
+  )
+    return null;
+  return (
+    Math.round(
+      ((inputTokens * inPrice + outputTokens * outPrice) / 1_000_000) *
+        1_000_000,
+    ) / 1_000_000
+  );
 }

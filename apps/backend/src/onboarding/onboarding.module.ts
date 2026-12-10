@@ -21,7 +21,10 @@ import {
 } from './menu-extraction/menu-extractor';
 import { RateCardController } from './rate-card/rate-card.controller';
 import { RateCardService } from './rate-card/rate-card.service';
-import { RATE_CARD_READER, rateCardReaderFromEnv } from './rate-card/rate-card-reader';
+import {
+  RATE_CARD_READER,
+  rateCardReaderFromEnv,
+} from './rate-card/rate-card-reader';
 
 /** Employee-to-admin salon onboarding (see packages/shared/src/onboarding.ts for the route map). */
 @Module({

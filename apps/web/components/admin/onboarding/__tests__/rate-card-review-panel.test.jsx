@@ -77,6 +77,10 @@ async function render(data) {
   await act(async () => {
     tree = TestRenderer.create(<RateCardReviewPanel base={BASE} />);
   });
+  // The first load is deferred one tick.
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
   return tree;
 }
 
@@ -149,7 +153,14 @@ it("shows a clear status for failed, rejected and switched-off reads, with Read 
 it("polls while a rate card is still being read", async () => {
   jest.useFakeTimers();
   try {
-    await render(overview({ imports: [imp({ status: "RUNNING", items: [] })] }));
+    apiFetch.mockResolvedValueOnce(overview({ imports: [imp({ status: "RUNNING", items: [] })] }));
+    await act(async () => {
+      TestRenderer.create(<RateCardReviewPanel base={BASE} />);
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(0);
+    });
+    expect(apiFetch).toHaveBeenCalledTimes(1);
     apiFetch.mockResolvedValue(overview());
     await act(async () => {
       jest.advanceTimersByTime(5000);
