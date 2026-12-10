@@ -235,10 +235,11 @@ export class RateCardService {
     } catch (err) {
       const safe = err instanceof RateCardReadError ? err : new RateCardReadError('The rate card could not be read.', true);
       const usage = (err as { usage?: RateCardReadResult }).usage;
-      const retry = safe.transient && job.attempts + 1 < RATE_CARD_MAX_ATTEMPTS;
+      // job.attempts already counts this run (incremented by the claim).
+      const retry = safe.transient && job.attempts < RATE_CARD_MAX_ATTEMPTS;
       await this.finish(importId, {
         status: retry ? 'QUEUED' : 'FAILED',
-        statusMessage: retry ? `${safe.message} (attempt ${job.attempts + 1} of ${RATE_CARD_MAX_ATTEMPTS})` : safe.message,
+        statusMessage: retry ? `${safe.message} (attempt ${job.attempts} of ${RATE_CARD_MAX_ATTEMPTS})` : safe.message,
         mediaId: media.id,
         ...(usage ? this.usageData(usage) : { model: this.reader.model }),
         ...(retry ? { queuedAt: new Date(), finishedAt: null } : {}),
