@@ -96,7 +96,8 @@ export function SiteFooter() {
 
         <nav className={styles.footerLinks} aria-label="Footer">
           <div>
-            <span>Customers</span>
+            <h2>Customers</h2>
+            <Link className={styles.footerLogin} href="/login">Customer Login</Link>
             <Link href="/#book-or-queue">For customers</Link>
             <Link href="/search">Find a barber</Link>
             <Link href="/assistant">Find a time</Link>
@@ -114,16 +115,17 @@ export function SiteFooter() {
             <Link href="/style-advisor">Style Advisor</Link>
           </div>
           <div>
-            <span>Shops</span>
+            <h2>Salon Owners</h2>
+            <Link className={styles.footerLogin} href="/owner/login">Owner Login</Link>
             <Link href="/#for-shops">For shops</Link>
             <Link href="/list-your-salon">List your salon</Link>
             <Link href="/salon-management-software">Salon management software</Link>
             <Link href="/dashboard/register-shop">Register your shop</Link>
-            <Link href="/owner/login">Owner login</Link>
             <Link href="/staff/login">Staff login</Link>
           </div>
           <div>
-            <span>FastQue</span>
+            <h2>FastQue &amp; Admin</h2>
+            <Link className={styles.footerLogin} href="/admin/login">Admin Login</Link>
             <Link href="/employee/login">Employee Login</Link>
             <Link href="/about-us">About Us</Link>
             <Link href="/contact-us">Contact Us</Link>
@@ -131,7 +133,6 @@ export function SiteFooter() {
             <Link href="/careers">Careers</Link>
             <Link href="/faq">FAQ</Link>
             <Link href="/hr-policy">HR Policy</Link>
-            <Link href="/login">Customer login</Link>
             <Link href="/privacy-policy">Privacy policy</Link>
             <CookiePreferencesLink />
             <Link href="/account-deletion">Account deletion</Link>

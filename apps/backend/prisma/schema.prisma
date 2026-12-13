@@ -9544,3 +9544,21 @@ model RateCardDraftService {
   @@index([applicationId, status])
   @@map("rate_card_draft_services")
 }
+
+model LandingVideo {
+  id        String   @id @default(uuid())
+  url       String
+  createdAt DateTime @default(now())
+
+  @@map("landing_videos")
+}
+
+model LandingOffer {
+  id          String   @id @default(uuid())
+  title       String   @db.VarChar(100)
+  description String   @db.VarChar(240)
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@map("landing_offers")
+}

@@ -91,6 +91,7 @@ export default function SearchClient({
 }: SearchClientProps = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const visit = searchParams.get("visit");
   const [q, setQ] = useState(searchParams.get("shopName") ?? "");
   // Smart search (owner, 18 Nov): the Service field, beside the Shop-name field. The server matches
   // synonyms, Hindi/Hinglish names and small typos for the `service` param.
@@ -439,10 +440,13 @@ export default function SearchClient({
         {!embedded && <HeroMotion className={styles.introMedia} />}
         <div className={styles.heroCopy}>
           <h1 id="search-heading">
-            Look Good. <span className={styles.heroAccent}>Book Fast.</span>
+            {visit === "queue" ? "Join Live Queue" : visit === "book" ? "Book a Salon" :
+              <>Look Good. <span className={styles.heroAccent}>Book Fast.</span></>}
           </h1>
           <p className={styles.lead}>
-            Compare salon services, prices, offers and reviews. Find your perfect salon in minutes.
+            {visit === "queue" ? "Choose an open salon to check the wait and join its queue." :
+              visit === "book" ? "Choose a salon to book an appointment." :
+              "Compare salon services, prices, offers and reviews. Find your perfect salon in minutes."}
           </p>
         </div>
 

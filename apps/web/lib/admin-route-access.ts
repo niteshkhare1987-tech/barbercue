@@ -19,6 +19,7 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   const sales = roles.includes(Role.SALES_ADMIN);
 
   if (pathname === "/dashboard/admin") return true;
+  if (pathname.startsWith("/dashboard/admin/landing-media")) return superAdmin || coFounder;
   // Live shop status and the "planned feature" explainers carry no contact details: every internal role.
   if (pathname.startsWith("/dashboard/admin/shops/status") || pathname.startsWith("/dashboard/admin/planned/")) return true;
   // Customers / salon staff analytics: the same permissions the backend routes enforce.

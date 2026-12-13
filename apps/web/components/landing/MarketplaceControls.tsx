@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { CityDto } from "@barbercue/shared";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { BoltIcon, CalendarCheckIcon } from "./icons";
+import css from "./marketplace-landing.module.css";
+
+export function MarketplaceSearch({ cities, services }: {
+  cities: CityDto[];
+  services: { label: string; query: string }[];
+}) {
+  const router = useRouter();
+  return (
+    <form id="landing-search" className={css.search} onSubmit={(event) => {
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      const submitter = (event.nativeEvent as SubmitEvent).submitter;
+      const visit = submitter instanceof HTMLButtonElement ? submitter.value : "";
+      const city = cities.find((item) => item.id === values.get("location"));
+      const service = values.get("service");
+      const query = new URLSearchParams();
+      if (city) { query.set("city", city.slug); query.set("countryCode", city.countryCode); }
+      if (typeof service === "string" && service) query.set("service", service);
+      if (visit === "book" || visit === "queue") query.set("visit", visit);
+      if (visit === "queue") query.set("openNow", "true");
+      router.push(query.size ? `/search?${query}` : "/search");
+    }}>
+      <select name="location" aria-label="Location" id="landing-location">
+        <option value="">All locations</option>
+        {cities.map((city) => <option key={city.id} value={city.id}>{city.name}, {city.state}</option>)}
+      </select>
+      <select name="service" aria-label="Service">
+        <option value="">All services</option>
+        {services.map(({ label, query }) => <option key={query} value={query}>{label}</option>)}
+      </select>
+      <button className={css.cta}>Search Salons <span aria-hidden="true">→</span></button>
+      <div className={css.visitActions}>
+        <button type="submit" value="book" className={`${css.cta} ${css.visitButton} ${css.bookCta}`}><CalendarCheckIcon /> Book Now</button>
+        <button type="submit" value="queue" className={`${css.cta} ${css.visitButton} ${css.queueCta}`}><BoltIcon /> Join Live Queue</button>
+      </div>
+    </form>
+  );
+}
+
+export function LandingReel({ videos }: { videos: { id: string; url: string; backdrop?: string }[] }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const reducedMotion = useSyncExternalStore(
+    subscribeToMotion, () => matchMedia(motionQuery).matches, () => true,
+  );
+  const shouldPlay = !paused && !reducedMotion;
+
+  useEffect(() => {
+    const player = videoRef.current;
+    if (!player) return;
+    if (shouldPlay) void player.play().catch(() => undefined);
+    else player.pause();
+  }, [index, shouldPlay]);
+
+  const video = videos[index];
+  return (
+    <div className={css.reel}>
+      {video && <>
+        <div aria-hidden="true" className={css.reelBackdrop}
+          style={{ backgroundImage: `url(${video.backdrop ?? "/landing/fastque-salon-diorama.webp"})` }} />
+        <video key={video.id} ref={videoRef} src={video.url} muted playsInline preload="auto"
+          autoPlay={shouldPlay} loop={videos.length === 1} aria-label="FastQue highlights"
+          onEnded={() => { if (videos.length > 1) setIndex((old) => (old + 1) % videos.length); }} />
+        {!reducedMotion && (
+          <button type="button" className={css.reelControl} onClick={() => setPaused((value) => !value)}>
+            {paused ? "Resume motion" : "Pause motion"}
+          </button>
+        )}
+      </>}
+    </div>
+  );
+}
+
+const looks = [
+  { id: "pompadour", name: "Textured pompadour" },
+  { id: "crop", name: "Textured crop" },
+] as const;
+
+const motionQuery = "(prefers-reduced-motion: reduce)";
+function subscribeToMotion(callback: () => void) {
+  const media = matchMedia(motionQuery);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+export function StyleComparison() {
+  const [look, setLook] = useState<(typeof looks)[number]>(looks[0]);
+  const [split, setSplit] = useState(50);
+  const [paused, setPaused] = useState(false);
+  const portrait = useRef<HTMLDivElement>(null);
+  const reducedMotion = useSyncExternalStore(
+    subscribeToMotion, () => matchMedia(motionQuery).matches, () => true,
+  );
+  const isAnimating = !paused && !reducedMotion;
+
+  useEffect(() => {
+    const element = portrait.current;
+    if (!isAnimating || !element) return;
+    let timer: number | undefined;
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearInterval(timer);
+      if (!entry?.isIntersecting) return;
+      const startedAt = performance.now();
+      timer = window.setInterval(() => {
+        const phase = (performance.now() - startedAt) * Math.PI / 3700;
+        setSplit(Math.round(50 + 32 * Math.sin(phase)));
+      }, 40);
+    }, { threshold: 0.35 });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      window.clearInterval(timer);
+    };
+  }, [isAnimating]);
+
+  return (
+    <div className={css.comparison}>
+      <div className={css.portrait} ref={portrait}>
+        <Image src="/landing/original.webp" alt="Original curly hairstyle" fill sizes="(max-width: 540px) 44vw, 310px" />
+        <Image src={`/landing/${look.id}.webp`} alt={look.name} fill sizes="(max-width: 540px) 44vw, 310px" style={{ clipPath: `inset(0 0 0 ${split}%)` }} />
+        <span className={css.split} style={{ left: `${split}%` }} aria-hidden="true"><span>‹ ›</span></span>
+        <span className={css.before}>Before</span><span className={css.after}>After</span>
+        <input className={css.scrubber} type="range" min="0" max="100" aria-label="Compare before and after hairstyle"
+          value={split} onFocus={() => setPaused(true)} onChange={(event) => {
+            setPaused(true);
+            setSplit(Number(event.target.value));
+          }} />
+      </div>
+      <div className={css.looks}>
+        {looks.map((item) => <button key={item.id} type="button" aria-label={item.name} aria-pressed={item.id === look.id} onClick={() => setLook(item)}>
+          <Image src={`/landing/${item.id}.webp`} alt="" width={44} height={44} />
+        </button>)}
+        {!reducedMotion && <button className={css.motionToggle} type="button" onClick={() => setPaused((value) => !value)}>
+          {isAnimating ? "Pause" : "Play"}
+        </button>}
+      </div>
+    </div>
+  );
+}

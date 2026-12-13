@@ -1,21 +1,16 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
-import { DISCOVERY_PATHS, HAIRSTYLE_CATALOG } from "@barbercue/shared";
-import type { CityDto, LiveStatsDto, PaginatedResult, SalonListItemDto } from "@barbercue/shared";
+import { DISCOVERY_PATHS, type CityDto } from "@barbercue/shared";
 import { fetchDiscoveryOrNull } from "../../lib/discovery-api";
 import { absoluteUrl, DISCOVERY_REVALIDATE_SECONDS, SITE_URL } from "../../lib/seo";
 import { SERVICE_CATEGORIES, SERVICE_SHOWCASE } from "../../lib/editorial/manifest";
 import { JsonLd } from "../../components/discovery/JsonLd";
-import { SalonCard } from "../../components/discovery/SalonCard";
-import { HeroVisual } from "../../components/landing/HeroVisual";
-import { HeroBookingCard } from "../../components/landing/HeroBookingCard";
-import { HeroFeatureRow } from "../../components/landing/HeroFeatureRow";
-import { HeroSearchField } from "../../components/landing/HeroSearchField";
-import { PlayStoreQr } from "../../components/layout/PlayStoreQr";
-import { SearchIcon, PlayIcon } from "../../components/landing/icons";
 import { EditorialImage } from "../../components/editorial/EditorialImage";
+import { LandingReel, MarketplaceSearch, StyleComparison } from "../../components/landing/MarketplaceControls";
 import { homeServicesLinksEnabled, marketplacePublicLinksEnabled, workMarketplaceLinksEnabled } from "../../lib/dashboard-flags";
-import styles from "../../components/landing/landing.module.css";
+import { BoltIcon, CalendarCheckIcon } from "../../components/landing/icons";
+import css from "../../components/landing/marketplace-landing.module.css";
 
 const TITLE = "Find a barbershop, salon or spa near you";
 const DESCRIPTION =
@@ -58,446 +53,147 @@ function organizationJsonLd() {
   };
 }
 
-const BOOK_STEPS = ["Choose a service", "Choose your barber", "Pick a date and time", "Confirm your chair"];
-const QUEUE_STEPS = ["Join the live queue", "See your position", "Follow the line as it moves", "Arrive closer to your turn"];
-
-const OWNER_POINTS = [
-  "Run the live queue from one floor dashboard",
-  "Manage services, barbers, chairs and hours",
-  "Get a permanent, shareable FastQue Shop ID",
-];
-
-const HOME_FAQS = [
-  {
-    question: "What is FastQue?",
-    answer:
-      "FastQue helps customers discover grooming and beauty businesses, book ahead or join a live queue, while participating shops manage services, staff, appointments and queue operations.",
-  },
-  {
-    question: "What is the difference between booking and joining a live queue?",
-    answer:
-      "Booking reserves an available date and time. A live queue lets you join a shop's current line and follow your position as the queue moves.",
-  },
-  {
-    question: "Can I see my position in a live queue?",
-    answer:
-      "Yes, when a participating shop runs a FastQue live queue, the queue experience is designed to show your current position and update it as the line moves.",
-  },
-  {
-    question: "Who sets prices and service availability?",
-    answer:
-      "Each listed shop controls its own services, prices, staff availability and opening hours. FastQue displays the information configured by that business.",
-  },
-  {
-    question: "How can a shop join FastQue?",
-    answer:
-      "Use List Your Shop or Register your shop, complete the business information and follow the onboarding steps. Support is available at support@fastque.com.",
-  },
-  {
-    question: "Does FastQue guarantee customers or waiting time?",
-    answer:
-      "No. FastQue provides discovery, booking and queue tools, but customer volume, real-world waiting time and service outcomes depend on the participating business and current conditions.",
-  },
-  {
-    question: "How do I get support?",
-    answer:
-      "Email support@fastque.com for account, booking, shop onboarding or general help. Never send your password or OTP.",
-  },
-  {
-    question: "Where can candidates and employees read employment policies?",
-    answer:
-      "Current hiring information is on Careers, and the public HR Policy explains baseline employment standards, probation, conduct, performance and resignation terms.",
-  },
-];
+const categoryLabels: Record<string, string> = {
+  hair: "Hair & Haircut", beard: "Barber & Beard", facial: "Facial & Skincare",
+  nails: "Nail Services", makeup: "Makeup", "spa-massage": "Spa & Massage",
+  "bridal-event": "Bridal & Events", "waxing-threading": "Waxing & Threading",
+};
+const categories = Object.entries(categoryLabels).flatMap(([id, label]) => {
+  const category = SERVICE_CATEGORIES.find((item) => item.id === id);
+  return category ? [{ ...category, label }] : [];
+});
+type HomepageOffer = { id: string; title: string; description: string };
+const previewOffer = {
+  id: "preview",
+  title: "10% off every service",
+  description: "At participating salons. Confirm availability with the salon.",
+};
+const search = (service: string) => `/search?service=${encodeURIComponent(service)}`;
 
 export default async function HomePage() {
-  const workLinks = workMarketplaceLinksEnabled();
-  const shopLinks = marketplacePublicLinksEnabled();
-  const homeLinks = homeServicesLinksEnabled();
-  const [cities, featured, liveStats] = await Promise.all([
+  const [cities, videos, publishedOffers] = await Promise.all([
     fetchDiscoveryOrNull<CityDto[]>(DISCOVERY_PATHS.cities, DISCOVERY_REVALIDATE_SECONDS).catch(() => null),
-    fetchDiscoveryOrNull<PaginatedResult<SalonListItemDto>>(
-      `${DISCOVERY_PATHS.salons}?limit=3`,
-      DISCOVERY_REVALIDATE_SECONDS,
-    ).catch(() => null),
-    fetchDiscoveryOrNull<LiveStatsDto>(
-      `${DISCOVERY_PATHS.salons}/${DISCOVERY_PATHS.liveStats}`,
-      DISCOVERY_REVALIDATE_SECONDS,
-    ).catch(() => null),
+    fetchDiscoveryOrNull<{ id: string; url: string }[]>("landing/videos", 30).catch(() => null),
+    fetchDiscoveryOrNull<HomepageOffer[]>("landing/offers", 0).catch(() => null),
   ]);
+  const offers = publishedOffers ?? (process.env.NODE_ENV === "development" ? [previewOffer] : []);
+  const bundledClips = [
+    { id: "review-1", url: "/landing/review-clip-1.mp4", backdrop: "/landing/review-clip-1-backdrop.webp" },
+    { id: "review-2", url: "/landing/review-clip-2-oil-photo-v1.mp4", backdrop: "/landing/review-clip-2-clean-backdrop.webp" },
+  ];
+  const reelVideos = videos?.map((video) => ({
+    ...video,
+    backdrop: bundledClips.find((clip) => clip.url === video.url)?.backdrop,
+  })) ?? (process.env.NODE_ENV === "development" ? bundledClips : []);
+  const showStudentPortal = workMarketplaceLinksEnabled();
 
   return (
-    <div className={styles.page}>
+    <main className={css.page} data-marketplace-landing>
       <JsonLd data={organizationJsonLd()} />
+      <div className={css.shell}>
+        <LandingReel videos={reelVideos} />
 
-      <main>
-      <section className={styles.hero} data-keep-colors>
-        <HeroVisual />
-        <div className={styles.heroInner}>
-          <div className={styles.heroCopy}>
-            <p className={styles.heroEyebrow}>Book ahead · Walk in smarter</p>
-            <h1 className={styles.heroHeadline}>
-              Your barber.
-              <br />
-              <em>Your time.</em>
-            </h1>
-            <p className={styles.heroSub}>
-              Discover barbers, hair salons, nail bars, spas and more — built around your day.
-              Reserve a chair for later, or join a live queue now and follow your place before
-              you leave.
-            </p>
-
-            {homeLinks && (
-              <nav className={styles.placeSwitch} aria-label="Where do you want the service?">
-                <Link href="/search" aria-current="page">At Salon</Link>
-                <Link href="/home-services">At Home <span className={styles.glowShopNew}>New</span></Link>
-              </nav>
+        <section className={css.hero} aria-labelledby="hero-title">
+          <div className={css.heroCopy}>
+            <p className={css.kicker}>Good looks. Less waiting.</p>
+            <h1 id="hero-title">Your Style. Your Time.<br />Your <span>FastQue.</span></h1>
+            <p className={css.lead}>Discover salons, spas and beauty services near you.<br />Book your appointment or join a live queue.</p>
+            <MarketplaceSearch cities={cities ?? []} services={categories} />
+            {offers.length > 0 && (
+              <section className={css.homeOffers} aria-labelledby="home-offers-title">
+                <div className={css.offerHeading}>
+                  <h2 id="home-offers-title">Featured offers</h2>
+                  <Link href="/offers">Explore offers →</Link>
+                </div>
+                <ul className={css.offerList}>
+                  {offers.map((offer) => (
+                    <li key={offer.id} className={css.offerCard}>
+                      <strong>{offer.title}</strong>
+                      {offer.description && <p>{offer.description}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
-
-            {/* Reference A's CTA pair — shown at the wide tier alongside the booking card. */}
-            <div className={styles.heroCtaRow}>
-              <Link href="/search" className={styles.primaryLink}>
-                <SearchIcon className={styles.ctaIcon} /> Find a Barber
-              </Link>
-              <Link href="#book-or-queue" className={styles.outlineLink}>
-                <PlayIcon className={styles.ctaIcon} /> How It Works
-              </Link>
-            </div>
-
-            {/* Reference B's search bar — shown at the standard/mobile tiers instead of the CTA
-                pair above. Suggests real cities and real shops as you type; picking one submits
-                the canonical params those results actually need (see HeroSearchField's own
-                comment), free text still searches shop/service via the real "q" param. */}
-            <HeroSearchField cities={cities} />
-
-            <HeroFeatureRow />
-
-            {liveStats && liveStats.liveWaitingCount > 0 && (
-              <p className={styles.liveStats} role="status">
-                <span>
-                  {liveStats.liveWaitingCount} {liveStats.liveWaitingCount === 1 ? "person" : "people"}{" "}
-                  in live queues right now
-                </span>
-              </p>
-            )}
-            {(shopLinks || workLinks) && (
-            <div className={styles.glowLinkRow}>
-              {shopLinks && (
-                <Link href="/shop" className={styles.glowShopLink}>
-                  <span aria-hidden="true">✨</span> Marketplace <span className={styles.glowShopNew}>New</span>
-                  <span className={styles.glowShopSub}>Beauty from salons near you · no login needed</span>
-                </Link>
-              )}
-              {workLinks && (
-                <Link href="/work" className={`${styles.glowShopLink} ${styles.glowWorkLink}`}>
-                  <span aria-hidden="true">🎓</span> Earn with FastQue <span className={styles.glowShopNew}>Students</span>
-                  <span className={styles.glowShopSub}>Paid gigs between classes · pay funded upfront</span>
-                </Link>
-              )}
-            </div>
-            )}
-            <p className={styles.ownerPrompt}>
-              Run a barbershop? <Link href="/owner/register">Register your shop</Link>
-            </p>
           </div>
-
-          <HeroBookingCard />
-        </div>
-      </section>
-
-      {workLinks && (
-        <section className={styles.workBand} aria-labelledby="earn-with-fastque" data-keep-colors>
-          <div className={styles.workBandInner}>
-            <div className={styles.workBandCopy}>
-              <p className={styles.workBandEyebrow}>🎓 Earn with FastQue</p>
-              <h2 id="earn-with-fastque" className={styles.workBandTitle}>
-                Students: earn <span>between classes.</span>
-              </h2>
-              <p className={styles.workBandText}>
-                Short paid gigs from verified local businesses — event crew, promotions, telecalling, surveys and more. Pay is shown upfront and funded before you
-                accept. Free to join, 18+.
-              </p>
-            </div>
-            <div className={styles.workBandActions}>
-              <Link href="/work" className={styles.workBandPrimary}>
-                Find student gigs →
-              </Link>
-              <Link href="/work/business" className={styles.workBandSecondary}>
-                Hire students
-              </Link>
-            </div>
+          <div className={css.scene}>
+            <Image src="/landing/fastque-salon-diorama.webp" alt="Miniature FastQue salon with a barber, customer and receptionist" width={1536} height={1024} sizes="(max-width: 900px) 100vw, 55vw" preload />
+            <div className={`${css.floatCard} ${css.floatBooking}`} aria-hidden="true"><small>Appointment</small><strong>Confirmed ✓</strong></div>
+            <div className={`${css.floatCard} ${css.floatQueue}`} aria-hidden="true"><small>Live Queue</small><strong>#02</strong><small>Your turn in ~8 min</small></div>
           </div>
         </section>
-      )}
 
-      <section
-        aria-label="FastQue Android app on Google Play"
-        style={{
-          background: "#130b12",
-          color: "#fff",
-          padding: "30px 24px",
-          borderTop: "1px solid rgba(255,105,104,.24)",
-          borderBottom: "1px solid rgba(255,105,104,.24)",
-        }}
-      >
-        <div style={{ maxWidth: 1150, margin: "0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 24, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 24, flexWrap: "wrap" }}>
-            <div style={{ padding: 8, borderRadius: 13, background: "#fff", boxShadow: "0 0 0 2px #f20a83, 0 0 0 4px rgba(255,122,34,.42)" }}>
-              <PlayStoreQr size={148} />
+
+        {showStudentPortal && (
+          <section className={css.studentPortal} aria-labelledby="student-portal-title">
+            <div>
+              <h2 id="student-portal-title">Earn with <span>FastQue</span></h2>
+              <p>Paid student gigs that fit around your classes.</p>
             </div>
-            <div style={{ maxWidth: 560 }}>
-              <p style={{ color: "#ffb073", letterSpacing: ".1em", fontWeight: 700, fontSize: 12, margin: "0 0 8px" }}>FASTQUE FOR ANDROID</p>
-              <h2 style={{ fontSize: "clamp(24px, 4vw, 34px)", margin: "0 0 9px", lineHeight: 1.18 }}>Scan to find FastQue on Google Play.</h2>
-              <p style={{ color: "#e6dae2", fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-                Scan this QR on your Android phone to open FastQue on Google Play, then tap Install.
-              </p>
+            <Link href="/work" className={css.cta}>Open Student Portal →</Link>
+          </section>
+        )}
+
+        <section id="services" className={css.services} aria-labelledby="services-title">
+          <h2 id="services-title">Explore Our <span>Services</span></h2>
+          <div className={css.serviceGrid}>
+            {categories.map((category) => (
+              <Link key={category.id} href={search(category.query)} className={css.service}>
+                <span className={css.serviceArt}><EditorialImage id={category.assetId} sizes="(max-width: 680px) 45vw, 180px" /></span>
+                <strong>{category.label}</strong>
+              </Link>
+            ))}
+            <Link href="/search" className={`${css.service} ${css.allServices}`}>View All<br />Services →</Link>
+          </div>
+        </section>
+
+        <section className={css.panels} aria-label="Booking and style tools">
+          <article id="book-or-queue" className={css.panel}>
+            <div className={css.panelCopy}>
+              <h2><span>Book ahead.</span><br />Or join live.</h2>
+              <div className={css.panelActions}>
+                <Link className={`${css.cta} ${css.visitButton} ${css.bookCta}`} href="/search?visit=book"><CalendarCheckIcon /> Book Now</Link>
+                <Link className={`${css.cta} ${css.visitButton} ${css.queueCta}`} href="/search?visit=queue&openNow=true"><BoltIcon /> Join Live Queue</Link>
+              </div>
             </div>
-          </div>
-          <Link
-            href="/app"
-            style={{
-              display: "inline-flex",
-              padding: "13px 20px",
-              color: "#fff",
-              fontWeight: 700,
-              textDecoration: "none",
-              background: "linear-gradient(100deg,#f20a83,#ff7a22)",
-              borderRadius: 999,
-            }}
-          >
-            Android app &amp; QR →
-          </Link>
-        </div>
-      </section>
+            <div className={css.phones} aria-hidden="true">
+              <span className={css.phoneStage} />
+              <div className={css.phone}><small>FastQue</small><strong>Book appointment</strong><span>10:30 AM</span><span>12:00 PM</span><b>Book Now</b></div>
+              <div className={css.phone}><small>Live Queue</small><strong>#02</strong><span>Est. wait</span><b>8 min</b></div>
+            </div>
+          </article>
+          <article className={css.panel}>
+            <div className={css.panelCopy}>
+              <h2><span>AI</span> Style Advisor</h2>
 
-      <section id="book-or-queue" className={styles.choiceSection}>
-        <div className={styles.inner}>
-          <div className={styles.sectionIntro}>
-            <p className={styles.eyebrow}>Two ways to the chair</p>
-            <h2 className={styles.sectionTitle}>Plan the cut—or skip the waiting room.</h2>
-            <p className={styles.sectionLead}>
-              FastQue is designed around how barbershops actually work: scheduled appointments
-              when you want certainty, and a live queue when today works better.
-            </p>
-          </div>
+              <Link className={css.cta} href="/style-advisor">Try a Look →</Link>
+            </div>
+            <StyleComparison />
+          </article>
+        </section>
 
-          <div className={styles.choiceGrid}>
-            <article className={styles.choiceCard}>
-              <div className={styles.choiceHead}>
-                <span className={styles.choiceIcon} aria-hidden="true">01</span>
-                <span className={styles.choiceKicker}>Book ahead</span>
-              </div>
-              <h3>Keep a time that is yours.</h3>
-              <p>Choose the service, barber and slot before you go.</p>
-              <ol className={styles.flowList}>
-                {BOOK_STEPS.map((step) => <li key={step}>{step}</li>)}
-              </ol>
-              <Link href="/search" className={styles.textLink}>Find a shop to book <span aria-hidden="true">→</span></Link>
-            </article>
+        <nav className={css.bottom} aria-label="Explore FastQue">
+          <Link id="shops" href="/search">Discover Nearby Salons</Link>
+          <Link href="/search?visit=queue&openNow=true">Real-Time Queue</Link>
+          <Link href="/search?visit=book">Easy Booking</Link>
+          <Link href="/careers">Salon Jobs &amp; Opportunities</Link>
+          {homeServicesLinksEnabled() && <Link href="/home-services">At-Home Services</Link>}
+          {marketplacePublicLinksEnabled() && <Link href="/shop">Marketplace</Link>}
+          <Link id="for-shops" href="/dashboard/register-shop">Grow Your Salon Business</Link>
+        </nav>
 
-            <article className={`${styles.choiceCard} ${styles.queueChoiceCard}`} data-keep-colors>
-              <div className={styles.choiceHead}>
-                <span className={styles.choiceIcon} aria-hidden="true">02</span>
-                <span className={styles.choiceKicker}>Join live</span>
-              </div>
-              <h3>Stand in line from anywhere.</h3>
-              <p>Keep moving while your position updates in real time.</p>
-              <ol className={styles.flowList}>
-                {QUEUE_STEPS.map((step) => <li key={step}>{step}</li>)}
-              </ol>
-              <Link href="/search" className={styles.textLink}>Find a live queue <span aria-hidden="true">→</span></Link>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="services" className={styles.categorySection}>
-        <div className={styles.inner}>
-          <div className={styles.sectionIntro}>
-            <p className={styles.eyebrow}>Every kind of chair</p>
-            <h2 className={styles.sectionTitle}>Beyond the barber&apos;s chair.</h2>
-            <p className={styles.sectionLead}>
-              FastQue covers the full grooming and beauty floor. Browse by category to search
-              real shops offering that service near you.
-            </p>
-          </div>
-
-          <div className={styles.categoryGrid}>
-            {SERVICE_CATEGORIES.map((category) => (
-              <Link
-                key={category.id}
-                href={`/search?service=${encodeURIComponent(category.query)}`}
-                className={styles.categoryCard}
-              >
-                <span className={styles.categoryArt}>
-                  <EditorialImage id={category.assetId} sizes="(max-width: 720px) 45vw, 220px" />
-                </span>
-                <span className={styles.categoryLabel}>{category.label}</span>
+        <section className={css.gallery} aria-labelledby="gallery-title">
+          <h2 id="gallery-title">Beyond the barber’s chair</h2>
+          <div className={css.galleryGrid}>
+            {[...SERVICE_CATEGORIES.map((item) => ({ ...item, id: item.assetId })), ...SERVICE_SHOWCASE].map((service) => (
+              <Link key={service.id} href={search(service.query)} className={css.service}>
+                <span className={css.serviceArt}><EditorialImage id={service.id} sizes="(max-width: 680px) 45vw, 240px" /></span>
+                <strong>{service.label}</strong>
               </Link>
             ))}
           </div>
-
-          <div className={styles.serviceShowcase}>
-            <p className={styles.eyebrow}>Popular services</p>
-            <h3 className={styles.serviceShowcaseTitle}>Pick the exact look or service.</h3>
-            <div className={`${styles.categoryGrid} ${styles.serviceGrid}`}>
-              {SERVICE_SHOWCASE.map((service) => (
-                <Link
-                  key={service.id}
-                  href={`/search?service=${encodeURIComponent(service.query)}`}
-                  className={styles.categoryCard}
-                >
-                  <span className={styles.categoryArt}>
-                    <EditorialImage id={service.id} sizes="(max-width: 980px) 45vw, 280px" />
-                  </span>
-                  <span className={styles.categoryLabel}>{service.label}</span>
-                </Link>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="shops" className={styles.discoverySection}>
-        <div className={styles.inner}>
-          <div className={styles.discoveryHeader}>
-            <div>
-              <p className={styles.eyebrow}>Find your next barber</p>
-              <h2 className={styles.sectionTitle}>Shops worth knowing.</h2>
-            </div>
-            <Link href="/search" className={styles.outlineLink}>Explore all shops <span aria-hidden="true">→</span></Link>
-          </div>
-
-          {featured && featured.items.length > 0 ? (
-            <div className={styles.shopGrid}>
-              {featured.items.map((salon) => <SalonCard key={salon.id} salon={salon} />)}
-            </div>
-          ) : (
-            <div className={styles.marketplaceEmpty}>
-              <div>
-                <strong>FastQue is opening up shop by shop.</strong>
-                <p>Use search to see what is available near you, or bring your own barber onto FastQue.</p>
-              </div>
-              <Link href="/search" className={styles.textLink}>Search FastQue <span aria-hidden="true">→</span></Link>
-            </div>
-          )}
-
-          <div className={styles.cityBar}>
-            <span className={styles.cityBarLabel}>Browse by city</span>
-            {cities && cities.length > 0 ? (
-              <nav className={styles.chipRow} aria-label="Browse cities">
-                {cities.map((city) => (
-                  <Link
-                    key={`${city.countryCode}:${city.slug}`}
-                    href={`/${city.countryCode.toLowerCase()}/${city.slug}`}
-                    className={styles.chip}
-                  >
-                    {city.name}
-                  </Link>
-                ))}
-              </nav>
-            ) : (
-              <p className={styles.cityEmpty}>City guides appear as shops open their FastQue profiles.</p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.advisorSection}>
-        <div className={styles.inner}>
-          <div className={styles.advisorGrid}>
-            <div className={styles.advisorArt} aria-hidden="true">
-              <span className={styles.advisorHalo} />
-              <span className={styles.advisorProfile} />
-              <span className={styles.advisorBadge}>
-                <EditorialImage id="hair-flagship" width={56} height={42} />
-              </span>
-              <span className={`${styles.advisorSpark} ${styles.advisorSparkOne}`}>✦</span>
-              <span className={`${styles.advisorSpark} ${styles.advisorSparkTwo}`}>✦</span>
-              <span className={styles.advisorLabel}>AI Style Advisor</span>
-            </div>
-            <div className={styles.advisorCopy}>
-              <p className={styles.eyebrow}>Know the look before the cut</p>
-              <h2 className={styles.sectionTitle}>Walk in with a clearer idea.</h2>
-              <p className={styles.sectionLead}>
-                Preview supported hairstyles on your own photo, compare looks, and carry your
-                choice into booking. Style matches are guidance—not a guarantee.
-              </p>
-              <div className={styles.styleRow} aria-label="Styles available in the Style Advisor">
-                {HAIRSTYLE_CATALOG.slice(0, 6).map((style) => <span key={style.id}>{style.name}</span>)}
-              </div>
-              <Link href="/style-advisor" className={styles.primaryLink}>Try the Style Advisor <span aria-hidden="true">→</span></Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="for-shops" className={styles.ownerSection} data-keep-colors>
-        <div className={styles.ownerInner}>
-          <div>
-            <p className={styles.ownerEyebrow}>For modern barbershops</p>
-            <h2>Run the floor.<br /><em>Not the paperwork.</em></h2>
-            <div className={styles.ownerArt}>
-              <EditorialImage id="owner-workstation" sizes="(max-width: 980px) 90vw, 480px" />
-            </div>
-          </div>
-          <div className={styles.ownerPanel}>
-            <p>
-              Give customers one place to book ahead or join today&apos;s line while your team runs
-              chairs, services and the live queue from one focused dashboard.
-            </p>
-            <ul>
-              {OWNER_POINTS.map((point) => <li key={point}>{point}</li>)}
-            </ul>
-            <Link href="/owner/register" className={styles.ownerCta}>Register your shop <span aria-hidden="true">→</span></Link>
-          </div>
-        </div>
-      </section>
-
-      <section id="faq" className={styles.faqSection}>
-        <div className={styles.inner}>
-          <div className={styles.sectionIntro}>
-            <div>
-              <p className={styles.eyebrow}>Frequently asked questions</p>
-              <h2 className={styles.sectionTitle}>Know before you book, queue or join.</h2>
-            </div>
-            <p className={styles.sectionLead}>
-              Quick answers for customers, shops, candidates and employees. The full FAQ covers
-              accounts, privacy, onboarding, careers and HR policy too.
-            </p>
-          </div>
-
-          <div className={styles.faqGrid}>
-            {HOME_FAQS.map((item) => (
-              <details className={styles.faqItem} key={item.question}>
-                <summary>{item.question}</summary>
-                <p>{item.answer}</p>
-              </details>
-            ))}
-          </div>
-
-          <div className={styles.faqActions}>
-            <Link href="/faq" className={styles.primaryLink}>View all FAQs <span aria-hidden="true">→</span></Link>
-            <Link href="/contact-us" className={styles.outlineLink}>Contact FastQue</Link>
-          </div>
-        </div>
-      </section>
-
-      <section className={styles.finalCta}>
-        <div className={styles.finalCtaInner}>
-          <p className={styles.eyebrow}>Your next chair is closer than you think</p>
-          <h2>Book the time. Or join the line.</h2>
-          <p>Find a barbershop and choose the way you want to walk in.</p>
-          <div className={styles.finalActions}>
-            <Link href="/search" className={styles.finalPrimary}>Find a barber</Link>
-            {shopLinks && <Link href="/shop" className={styles.finalSecondary}>✨ Marketplace</Link>}
-            <Link href="/login" className={styles.finalSecondary}>Sign in</Link>
-          </div>
-        </div>
-      </section>
-
-      </main>
-
-    </div>
+        </section>
+      </div>
+    </main>
   );
 }

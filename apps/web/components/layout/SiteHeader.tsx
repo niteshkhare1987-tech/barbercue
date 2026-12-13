@@ -15,6 +15,7 @@ import {
   workspaceNavigationLabel,
 } from "../../lib/workspace-route";
 import { BrandLockup } from "../ui/BrandLockup";
+import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import { CloseIcon, LocationIcon, MenuIcon } from "../landing/icons";
 import styles from "../landing/landing.module.css";
@@ -24,6 +25,8 @@ const SALON_SCOPED_PATH = /^\/dashboard\/salons\/([^/]+)(\/.*)?$/;
 const OWNER_SHELL_PATH = /^\/dashboard\/(salons\/[^/]+|admin)(\/.*)?$/;
 // The customer area renders its own app top bar (DashboardShell); see HideOnOwnerShell.
 const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
+
+const HOME_LINKS = [{href:"/search",label:"Explore Salons"},{href:"/#services",label:"Services"},{href:"/offers",label:"Offers"},{href:"/careers",label:"Opportunities"},{href:"/#for-shops",label:"For Businesses"}] as const;
 
 const PRIMARY_LINKS: ReadonlyArray<{
   href: string;
@@ -58,6 +61,8 @@ function FavoritesLink() {
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
+  const isHome = pathname === "/";
+  const links: typeof PRIMARY_LINKS = isHome ? HOME_LINKS : PRIMARY_LINKS;
   const { user, status } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const mobileNavId = useId();
@@ -92,7 +97,7 @@ export function SiteHeader() {
       ro.disconnect();
       root.style.removeProperty("--site-header-h");
     };
-  }, []);
+  }, [isHome]);
 
   useEffect(() => {
     if (!currentSalonId) {
@@ -162,8 +167,8 @@ export function SiteHeader() {
 
   return (
     <>
-      <header ref={headerRef} className={styles.landingHeader}>
-        <div className={styles.utilityBar}>
+      <header ref={headerRef} className={styles.landingHeader} data-home={isHome || undefined}>
+        <div className={styles.utilityBar} hidden={isHome}>
           <div className={styles.utilityInner}>
             <div className={styles.utilityLeft}>
               <span className={styles.locationChip}>
@@ -202,7 +207,7 @@ export function SiteHeader() {
             </Link>
 
             <nav className={styles.headerNav} aria-label="Primary">
-              {PRIMARY_LINKS.map((link) => (
+              {links.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
@@ -224,11 +229,13 @@ export function SiteHeader() {
             <div className={styles.headerWideRow}>
               <ShopSwitcher />
               <FavoritesLink />
+              {isHome && <Link href="#landing-location" className={styles.headerSignIn}>Location</Link>}
+              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
               </Link>
-              {showListShop && (
+              {showListShop && !isHome && (
                 <Link href="/dashboard/register-shop" className={styles.headerCta}>
                   List Your Shop
                 </Link>
@@ -255,7 +262,7 @@ export function SiteHeader() {
 
               {mobileOpen && (
                 <nav id={mobileNavId} className={styles.mobileNav} aria-label="Mobile">
-                  {PRIMARY_LINKS.map((link) => (
+                  {links.map((link) => (
                     <Link
                       key={link.href}
                       href={link.href}
@@ -280,7 +287,7 @@ export function SiteHeader() {
                   >
                     {workspaceLabel}
                   </Link>
-                  {showListShop && (
+                  {showListShop && !isHome && (
                     <Link
                       href="/dashboard/register-shop"
                       className={styles.mobileNavCta}
@@ -295,7 +302,7 @@ export function SiteHeader() {
           </div>
         </div>
       </header>
-      <div className={styles.siteHeaderSpacer} aria-hidden="true" />
+      <div className={styles.siteHeaderSpacer} data-home={isHome || undefined} aria-hidden="true" />
     </>
   );
 }

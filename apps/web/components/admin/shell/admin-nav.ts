@@ -220,6 +220,8 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
 
   planned("REPORTS", "exports", "Data Exports", "Server-generated, audited exports."),
 
+  { id: "landing-offers", label: "Homepage Offers", group: "SETTINGS", href: "/dashboard/admin/landing-offers", status: "live" },
+  { id: "landing-media", label: "Homepage Videos", group: "SETTINGS", href: "/dashboard/admin/landing-media", status: "live" },
   { id: "admin-users", label: "Admin Users", group: "SETTINGS", href: "/dashboard/admin/access", status: "live" },
   { id: "employees", label: "Employees", group: "SETTINGS", href: "/dashboard/admin/employees", status: "live" },
   { id: "verification", label: "Verification Queue", group: "SETTINGS", href: "/dashboard/admin/verification", status: "live" },

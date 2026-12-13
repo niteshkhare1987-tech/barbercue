@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { LandingMediaModule } from './landing-media/landing-media.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
@@ -61,6 +62,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     ConfigModule.forRoot({ isGlobal: true }),
     DbDeadlineSchedulerModule,
     SiteMetricsModule,
+    LandingMediaModule,
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
     PrismaModule,
