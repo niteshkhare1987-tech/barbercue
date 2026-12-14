@@ -21,14 +21,10 @@ const EMPTY: Filters = { q: "", city: "", category: "", minPay: "", locationType
 
 /** Quick picks students search for most. Slugs match the seeded work categories. */
 const QUICK_PICKS: { slug: string; label: string }[] = [
-  { slug: "event-assistance", label: "🎪 Event crew" },
-  { slug: "brand-promotion", label: "📣 Brand promotion" },
-  { slug: "telecalling", label: "📞 Telecalling" },
-  { slug: "data-entry", label: "⌨️ Data entry" },
+  { slug: "field-sales", label: "🤝 Field Sales Executive" },
+  { slug: "content-creation", label: "🎬 Content Creation" },
   { slug: "surveys-research", label: "📋 Surveys" },
-  { slug: "tutoring", label: "📚 Tutoring" },
-  { slug: "content-creation", label: "🎬 Content creation" },
-  { slug: "retail-assistance", label: "🛍️ Retail shifts" },
+  { slug: "brand-promotion", label: "📣 Brand Promotion" },
 ];
 
 const STEPS = [
@@ -103,8 +99,7 @@ export default function WorkMarketplacePage() {
             Earn <span className={styles.lpTitleAccent}>between classes.</span>
           </h1>
           <p className={styles.lpLead}>
-            Short, paid gigs from verified businesses near your college — event crew, telecalling, surveys, store audits and more. Pay is shown upfront and funded before you
-            accept.
+            Find paid gigs in field sales, content creation, surveys and brand promotion. Verified businesses fund your pay before you accept.
           </p>
           <AskFastQueOnWhatsApp topic="FastQue Work gigs" compact />
 
@@ -117,7 +112,7 @@ export default function WorkMarketplacePage() {
               search(filters);
             }}
           >
-            <input aria-label="What kind of work" value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="What? e.g. event, telecalling, hindi" />
+            <input aria-label="What kind of work" value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="What? e.g. field sales" />
             <input aria-label="City" value={filters.city} onChange={(e) => set("city", e.target.value)} placeholder="City, e.g. Noida" />
             <button type="submit" className={styles.lpSearchBtn}>
               Find gigs →
@@ -154,7 +149,7 @@ export default function WorkMarketplacePage() {
               <span>Example gig</span>
               <span>⚡ Instant accept</span>
             </div>
-            <div className={styles.lpTicketTitle}>College fest event crew</div>
+            <div className={styles.lpTicketTitle}>Campus brand promotion</div>
             <div className={styles.lpTicketPay}>₹800</div>
             <div className={styles.lpTicketMeta}>
               <span>📍 On campus</span>
@@ -216,7 +211,7 @@ export default function WorkMarketplacePage() {
         >
           <label className={styles.field}>
             What
-            <input value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="e.g. stock audit, telecalling" />
+            <input value={filters.q} onChange={(e) => set("q", e.target.value)} placeholder="e.g. content creation" />
           </label>
           <label className={styles.field}>
             City
