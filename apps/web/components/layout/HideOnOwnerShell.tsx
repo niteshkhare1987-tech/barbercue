@@ -17,7 +17,7 @@ const STUDENT_PORTAL_PATH = /^\/work(?:\/(?:jobs|me)(?:\/.*)?)?\/?$/;
 
 export function HideOnOwnerShell({ children, studentLinks }: { children: ReactNode; studentLinks?: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/style-advisor" || OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
+  if (pathname === "/") return <>{children}</>;
   if (STUDENT_PORTAL_PATH.test(pathname)) return <>{studentLinks}</>;
-  return <>{children}</>;
+  return null;
 }
