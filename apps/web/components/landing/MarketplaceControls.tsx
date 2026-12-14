@@ -86,8 +86,15 @@ function subscribeToMotion(callback: () => void) {
   return () => media.removeEventListener("change", callback);
 }
 
+const styleExamples = [
+  { service: "Textured pompadour", before: "original", after: "pompadour" },
+  { service: "Salon blowout", before: "blowout-before", after: "blowout-after" },
+  { service: "Warm balayage", before: "balayage-before", after: "balayage-after" },
+  { service: "Layered haircut", before: "layered-cut-before", after: "layered-cut-after" },
+] as const;
+
 export function StyleComparison() {
-  const [split, setSplit] = useState(0);
+  const [{ exampleIndex, split }, setComparison] = useState({ exampleIndex: 0, split: 0 });
   const [scrubbing, setScrubbing] = useState(false);
   const portrait = useRef<HTMLDivElement>(null);
   const reducedMotion = useSyncExternalStore(
@@ -102,13 +109,18 @@ export function StyleComparison() {
     const observer = new IntersectionObserver(([entry]) => {
       window.clearInterval(timer);
       if (!entry?.isIntersecting) return;
-      setSplit(0);
+      setComparison({ exampleIndex: 0, split: 0 });
       const startedAt = performance.now();
       timer = window.setInterval(() => {
-        const elapsed = (performance.now() - startedAt) % 5200;
+        const timeline = performance.now() - startedAt;
+        const elapsed = timeline % 5200;
+        const nextIndex = Math.floor(timeline / 5200) % styleExamples.length;
         const progress = Math.min(1, Math.max(0, (elapsed - 650) / 3300));
         const eased = progress * progress * (3 - 2 * progress);
-        setSplit(Math.round(100 * eased));
+        const nextSplit = Math.round(100 * eased);
+        setComparison((current) => current.exampleIndex === nextIndex && current.split === nextSplit
+          ? current
+          : { exampleIndex: nextIndex, split: nextSplit });
       }, 40);
     }, { threshold: 0.35 });
     observer.observe(element);
@@ -121,15 +133,25 @@ export function StyleComparison() {
   return (
     <div className={css.comparison}>
       <div className={css.portrait} ref={portrait}>
-        <Image src="/landing/original.webp" alt="Original curly hairstyle" fill sizes="(max-width: 540px) 44vw, 310px" />
-        <Image src="/landing/pompadour.webp" alt="Styled textured pompadour" fill sizes="(max-width: 540px) 44vw, 310px" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
+        {styleExamples.map((example, index) => (
+          <div key={example.service} hidden={index !== exampleIndex}>
+            <Image src={`/landing/${example.before}.webp`} alt={`Before the ${example.service.toLowerCase()}`}
+              fill loading="eager" sizes="(max-width: 540px) 44vw, 310px" />
+            <Image src={`/landing/${example.after}.webp`} alt={`After the ${example.service.toLowerCase()}`}
+              fill loading="eager" sizes="(max-width: 540px) 44vw, 310px"
+              style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
+          </div>
+        ))}
         <span className={css.split} style={{ left: `${split}%` }} aria-hidden="true"><span>‹ ›</span></span>
         {split <= 82 && <span className={css.before}>Before</span>}
         {split >= 18 && <span className={css.after}>After</span>}
         <input className={css.scrubber} type="range" min="0" max="100" aria-label="Compare before and after hairstyle"
           value={split} onFocus={() => setScrubbing(true)} onBlur={() => setScrubbing(false)}
           onPointerUp={(event) => event.currentTarget.blur()}
-          onChange={(event) => setSplit(Number(event.target.value))} />
+          onChange={(event) => {
+            const nextSplit = Number(event.target.value);
+            setComparison((current) => ({ ...current, split: nextSplit }));
+          }} />
       </div>
     </div>
   );
