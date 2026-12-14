@@ -55,12 +55,8 @@
 .portrait img { object-fit: cover; }
 .split { position: absolute; inset-block: 0; width: 2px; background: #fff; }
 .before,.after { position: absolute; bottom: 6px; padding: 3px 5px; background: #140b15df; border-radius: 5px; font-size: .65rem; }
-.before { left: 6px; }.after { right: 6px; }
+.before { right: 6px; }.after { left: 6px; }
 .comparison input { width: 100%; accent-color: #ff93b5; }
-.looks { display: flex; justify-content: center; gap: 5px; }
-.looks button { display: grid; padding: 2px; border-radius: 7px; background: transparent; border: 1px solid #ffffff55; cursor: pointer; }
-.looks button[aria-pressed=true] { border-color: #ff95ba; }
-.looks img { border-radius: 5px; }
 .bottom { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 1px; border: 1px solid #fd95ad6b; border-radius: 15px; background: #e6a7c438; overflow: hidden; }
 .bottom a { display: grid; place-items: center; min-height: 54px; padding: 14px 8px; text-align: center; background: #2b172b; color: #fff1f7; font-size: .84rem; font-weight: 650; text-decoration: none; }
 .bottom a:hover { background: #4b2441; }
@@ -215,7 +211,7 @@
   box-shadow: 0 3px 12px #35132d8c;
   transform: translate(-50%, -50%);
 }
-@media(max-width: 540px) { .panel { gap: 12px; padding: 14px; }.panelCopy { gap: 12px; }.phone { padding: 4px; border-width: 3px; }.looks img { width: 34px; height: 34px; } }
+@media(max-width: 540px) { .panel { gap: 12px; padding: 14px; }.panelCopy { gap: 12px; }.phone { padding: 4px; border-width: 3px; }}
 @media(prefers-reduced-motion: reduce) { .phone { animation: none; } }
 
 .reelBackdrop {

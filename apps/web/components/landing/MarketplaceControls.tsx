@@ -79,11 +79,6 @@ export function LandingReel({ videos }: { videos: { id: string; url: string; bac
   );
 }
 
-const looks = [
-  { id: "pompadour", name: "Textured pompadour" },
-  { id: "crop", name: "Textured crop" },
-] as const;
-
 const motionQuery = "(prefers-reduced-motion: reduce)";
 function subscribeToMotion(callback: () => void) {
   const media = matchMedia(motionQuery);
@@ -92,8 +87,7 @@ function subscribeToMotion(callback: () => void) {
 }
 
 export function StyleComparison() {
-  const [look, setLook] = useState<(typeof looks)[number]>(looks[0]);
-  const [split, setSplit] = useState(100);
+  const [split, setSplit] = useState(0);
   const [scrubbing, setScrubbing] = useState(false);
   const portrait = useRef<HTMLDivElement>(null);
   const reducedMotion = useSyncExternalStore(
@@ -108,13 +102,13 @@ export function StyleComparison() {
     const observer = new IntersectionObserver(([entry]) => {
       window.clearInterval(timer);
       if (!entry?.isIntersecting) return;
-      setSplit(100);
+      setSplit(0);
       const startedAt = performance.now();
       timer = window.setInterval(() => {
         const elapsed = (performance.now() - startedAt) % 5200;
         const progress = Math.min(1, Math.max(0, (elapsed - 650) / 3300));
         const eased = progress * progress * (3 - 2 * progress);
-        setSplit(Math.round(100 * (1 - eased)));
+        setSplit(Math.round(100 * eased));
       }, 40);
     }, { threshold: 0.35 });
     observer.observe(element);
@@ -122,25 +116,20 @@ export function StyleComparison() {
       observer.disconnect();
       window.clearInterval(timer);
     };
-  }, [isAnimating, look]);
+  }, [isAnimating]);
 
   return (
     <div className={css.comparison}>
       <div className={css.portrait} ref={portrait}>
         <Image src="/landing/original.webp" alt="Original curly hairstyle" fill sizes="(max-width: 540px) 44vw, 310px" />
-        <Image src={`/landing/${look.id}.webp`} alt={look.name} fill sizes="(max-width: 540px) 44vw, 310px" style={{ clipPath: `inset(0 0 0 ${split}%)` }} />
+        <Image src="/landing/pompadour.webp" alt="Styled textured pompadour" fill sizes="(max-width: 540px) 44vw, 310px" style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }} />
         <span className={css.split} style={{ left: `${split}%` }} aria-hidden="true"><span>‹ ›</span></span>
-        {split >= 18 && <span className={css.before}>Before</span>}
-        {split <= 82 && <span className={css.after}>After</span>}
+        {split <= 82 && <span className={css.before}>Before</span>}
+        {split >= 18 && <span className={css.after}>After</span>}
         <input className={css.scrubber} type="range" min="0" max="100" aria-label="Compare before and after hairstyle"
           value={split} onFocus={() => setScrubbing(true)} onBlur={() => setScrubbing(false)}
           onPointerUp={(event) => event.currentTarget.blur()}
           onChange={(event) => setSplit(Number(event.target.value))} />
-      </div>
-      <div className={css.looks}>
-        {looks.map((item) => <button key={item.id} type="button" aria-label={item.name} aria-pressed={item.id === look.id} onClick={() => setLook(item)}>
-          <Image src={`/landing/${item.id}.webp`} alt="" width={44} height={44} />
-        </button>)}
       </div>
     </div>
   );
