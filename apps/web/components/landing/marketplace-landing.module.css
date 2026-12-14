@@ -215,7 +215,6 @@
   box-shadow: 0 3px 12px #35132d8c;
   transform: translate(-50%, -50%);
 }
-.looks .motionToggle { align-self: center; min-height: 44px; padding: 8px 11px; color: #fff4f8; font: inherit; font-size: .8rem; border-radius: 8px; }
 @media(max-width: 540px) { .panel { gap: 12px; padding: 14px; }.panelCopy { gap: 12px; }.phone { padding: 4px; border-width: 3px; }.looks img { width: 34px; height: 34px; } }
 @media(prefers-reduced-motion: reduce) { .phone { animation: none; } }
 

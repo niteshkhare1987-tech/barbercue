@@ -81,10 +81,19 @@ export default async function HomePage() {
     { id: "review-1", url: "/landing/review-clip-1.mp4", backdrop: "/landing/review-clip-1-backdrop.webp" },
     { id: "review-2", url: "/landing/review-clip-2-oil-photo-v1.mp4", backdrop: "/landing/review-clip-2-clean-backdrop.webp" },
   ];
-  const reelVideos = videos?.map((video) => ({
+  const configuredClips = videos?.map((video) => ({
     ...video,
     backdrop: bundledClips.find((clip) => clip.url === video.url)?.backdrop,
   })) ?? (process.env.NODE_ENV === "development" ? bundledClips : []);
+  // Keep the approved pair in one media timeline to avoid a player reload between shots.
+  const reelVideos = configuredClips.length === bundledClips.length &&
+    bundledClips.every((clip, index) => clip.url === configuredClips[index]?.url)
+    ? [{
+        id: "bundled-reel",
+        url: "/landing/fastque-homepage-loop.mp4",
+        backdrop: bundledClips[0].backdrop,
+      }]
+    : configuredClips;
   const showStudentPortal = workMarketplaceLinksEnabled();
 
   return (

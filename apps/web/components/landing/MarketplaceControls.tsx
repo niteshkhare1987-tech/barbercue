@@ -93,13 +93,13 @@ function subscribeToMotion(callback: () => void) {
 
 export function StyleComparison() {
   const [look, setLook] = useState<(typeof looks)[number]>(looks[0]);
-  const [split, setSplit] = useState(50);
-  const [paused, setPaused] = useState(false);
+  const [split, setSplit] = useState(100);
+  const [scrubbing, setScrubbing] = useState(false);
   const portrait = useRef<HTMLDivElement>(null);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion, () => matchMedia(motionQuery).matches, () => true,
   );
-  const isAnimating = !paused && !reducedMotion;
+  const isAnimating = !scrubbing && !reducedMotion;
 
   useEffect(() => {
     const element = portrait.current;
@@ -108,10 +108,13 @@ export function StyleComparison() {
     const observer = new IntersectionObserver(([entry]) => {
       window.clearInterval(timer);
       if (!entry?.isIntersecting) return;
+      setSplit(100);
       const startedAt = performance.now();
       timer = window.setInterval(() => {
-        const phase = (performance.now() - startedAt) * Math.PI / 3700;
-        setSplit(Math.round(50 + 32 * Math.sin(phase)));
+        const elapsed = (performance.now() - startedAt) % 5200;
+        const progress = Math.min(1, Math.max(0, (elapsed - 650) / 3300));
+        const eased = progress * progress * (3 - 2 * progress);
+        setSplit(Math.round(100 * (1 - eased)));
       }, 40);
     }, { threshold: 0.35 });
     observer.observe(element);
@@ -119,7 +122,7 @@ export function StyleComparison() {
       observer.disconnect();
       window.clearInterval(timer);
     };
-  }, [isAnimating]);
+  }, [isAnimating, look]);
 
   return (
     <div className={css.comparison}>
@@ -127,20 +130,17 @@ export function StyleComparison() {
         <Image src="/landing/original.webp" alt="Original curly hairstyle" fill sizes="(max-width: 540px) 44vw, 310px" />
         <Image src={`/landing/${look.id}.webp`} alt={look.name} fill sizes="(max-width: 540px) 44vw, 310px" style={{ clipPath: `inset(0 0 0 ${split}%)` }} />
         <span className={css.split} style={{ left: `${split}%` }} aria-hidden="true"><span>‹ ›</span></span>
-        <span className={css.before}>Before</span><span className={css.after}>After</span>
+        {split >= 18 && <span className={css.before}>Before</span>}
+        {split <= 82 && <span className={css.after}>After</span>}
         <input className={css.scrubber} type="range" min="0" max="100" aria-label="Compare before and after hairstyle"
-          value={split} onFocus={() => setPaused(true)} onChange={(event) => {
-            setPaused(true);
-            setSplit(Number(event.target.value));
-          }} />
+          value={split} onFocus={() => setScrubbing(true)} onBlur={() => setScrubbing(false)}
+          onPointerUp={(event) => event.currentTarget.blur()}
+          onChange={(event) => setSplit(Number(event.target.value))} />
       </div>
       <div className={css.looks}>
         {looks.map((item) => <button key={item.id} type="button" aria-label={item.name} aria-pressed={item.id === look.id} onClick={() => setLook(item)}>
           <Image src={`/landing/${item.id}.webp`} alt="" width={44} height={44} />
         </button>)}
-        {!reducedMotion && <button className={css.motionToggle} type="button" onClick={() => setPaused((value) => !value)}>
-          {isAnimating ? "Pause" : "Play"}
-        </button>}
       </div>
     </div>
   );
