@@ -10,7 +10,7 @@ import { CustomerShell } from "../../../components/layout/CustomerShell";
 export default function StyleAdvisorLayout({ children }: { children: React.ReactNode }) {
   return (
     <RequireRole roles={[Role.CUSTOMER]} redirectTo="/login">
-      <CustomerShell>{children}</CustomerShell>
+      <CustomerShell dark>{children}</CustomerShell>
     </RequireRole>
   );
 }

@@ -49,11 +49,13 @@ export class StyleAdvisorController {
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('styleId') styleId: unknown,
+    @Body('prompt') prompt: unknown,
   ): Promise<StyleAdvisorResultDto> {
     return this.styleAdvisorService.generate(
       user.id,
       file,
       typeof styleId === 'string' ? styleId.slice(0, 64) : undefined,
+      prompt,
     );
   }
 

@@ -1,4 +1,4 @@
-import { HttpStatus, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Inject, Injectable } from '@nestjs/common';
 import {
   HairstylePreviewDto,
   STYLE_ADVISOR_FREE_DEFAULTS,
@@ -71,14 +71,21 @@ export class StyleAdvisorService {
    * never loses a free look or a credit for a picture that was not made.
    *
    * `styleId` (AI Style Gallery): put exactly that gallery look on the photo. Only ids from the
-   * shared STYLE_GALLERY_CATALOG are accepted; no free text ever reaches the prompt.
+   * shared STYLE_GALLERY_CATALOG are accepted. A custom hairstyle description requests one image.
    */
   async generate(
     userId: string,
     file: Express.Multer.File | undefined,
     styleId?: string,
+    prompt?: unknown,
   ): Promise<{ results: HairstylePreviewDto[]; freeLeftToday: number | null }> {
     let styles: StyleTarget[] | undefined;
+    if (prompt !== undefined) {
+      if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 400 || styleId) {
+        throw new BadRequestException('Describe one hairstyle in 400 characters or fewer.');
+      }
+      styles = [{ id: 'custom', name: 'Custom hairstyle', kind: 'hair', description: prompt.trim() }];
+    }
     if (styleId !== undefined && styleId !== '') {
       const look = STYLE_GALLERY_CATALOG.find((s) => s.id === styleId);
       if (!look) {

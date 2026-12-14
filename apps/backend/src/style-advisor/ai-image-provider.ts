@@ -14,6 +14,7 @@ export interface StyleTarget {
   id: string;
   name: string;
   kind: 'hair' | 'beard';
+  description?: string;
 }
 
 export interface AiImageProvider {

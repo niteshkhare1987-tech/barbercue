@@ -1,21 +1,27 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
+import Image from "next/image";
 import type { HairstylePreviewDto, StyleAdvisorAllowanceDto } from "@barbercue/shared";
 import { getAllowance, keepLookForSalon, lookError, makeLooks } from "../../lib/style-advisor-api";
 import { Button, LinkButton } from "../ui/Button";
 import { SalonImage } from "../ui/SalonImage";
+import { VoicePrompt } from "./VoicePrompt";
 import { PhotoPicker } from "./PhotoPicker";
 import styles from "./style-advisor.module.css";
 
-/**
- * AI Style Advisor (split from the gallery 9 Dec): the customer's photo goes to Gemini (through
- * FastQue) and comes back as 3 new hairstyles on their own face. Free looks per day; any look can
- * be shown to the salon at the next booking or queue join, or used to find a salon.
- */
+const suggestions = [
+  { name: "Textured pompadour", image: "pompadour", group: "Men", prompt: "A textured pompadour with volume at the front and tapered sides" },
+  { name: "Textured crop", image: "crop", group: "Men", prompt: "A short textured crop with a soft fringe and clean tapered sides" },
+  { name: "Salon blowout", image: "blowout-after", group: "Women", prompt: "A smooth, bouncy blowout with volume and soft curled ends" },
+  { name: "Warm balayage", image: "balayage-after", group: "Women", prompt: "Warm caramel balayage with face-framing highlights and loose waves" },
+  { name: "Layered haircut", image: "layered-cut-after", group: "Women", prompt: "Shoulder-length layers with a soft face-framing shape and rounded ends" },
+] as const;
+
 export function StyleAdvisorFlow() {
   const [allowance, setAllowance] = useState<StyleAdvisorAllowanceDto | null>(null);
+  const [prompt, setPrompt] = useState("");
+  const [filter, setFilter] = useState<"All" | "Women" | "Men">("All");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,12 +34,12 @@ export function StyleAdvisorFlow() {
   }, []);
 
   async function make() {
-    if (!file) return;
+    if (!file || busy) return;
     setBusy(true);
     setError(null);
     setKept(null);
     try {
-      const out = await makeLooks(file);
+      const out = await makeLooks(file, undefined, prompt.trim() || undefined);
       setResults(out.results);
       if (allowance && typeof out.freeLeftToday === "number") setAllowance({ ...allowance, freeLeftToday: out.freeLeftToday });
     } catch (err) {
@@ -56,19 +62,8 @@ export function StyleAdvisorFlow() {
     }
   }
 
-  if (!allowance) return <p className={styles.loadingText}>Getting the AI Style Advisor ready…</p>;
-
-  if (!allowance.available) {
-    return (
-      <div className={styles.gateCard}>
-        <p className={styles.gateTitle}>AI looks are paused right now</p>
-        <p className={styles.gateText}>Please try again a little later. You can still browse ready looks.</p>
-        <LinkButton href="/style-gallery" variant="secondary">Open AI Style Gallery</LinkButton>
-      </div>
-    );
-  }
-
-  const enough = allowance.freeLeftToday >= allowance.advisorRunImages;
+  const required = prompt.trim() ? 1 : (allowance?.advisorRunImages ?? 3);
+  const enough = !!allowance?.available && allowance.freeLeftToday >= required;
 
   if (results.length > 0) {
     return (
@@ -87,7 +82,7 @@ export function StyleAdvisorFlow() {
                     {keeping === r.styleId ? "Saving…" : "Show to my salon"}
                   </Button>
                 )}
-                <LinkButton href={`/search?style=${encodeURIComponent(r.styleName)}`} variant="outline">Book this look</LinkButton>
+                <LinkButton href={r.styleId === "custom" ? "/search" : `/search?style=${encodeURIComponent(r.styleName)}`} variant="outline">Book this look</LinkButton>
               </div>
             </div>
           ))}
@@ -102,26 +97,52 @@ export function StyleAdvisorFlow() {
   }
 
   return (
-    <div className={styles.uploadCard}>
-      <PhotoPicker id="style-advisor-file" file={file} onFile={setFile} onError={setError} />
-      {error && <p className={styles.errorBanner}>{error}</p>}
-      <p className={styles.creditsNote}>
-        Free today: <strong>{allowance.freeLeftToday}</strong> of {allowance.freePerDay} AI pictures. One go makes {allowance.advisorRunImages} looks.
-      </p>
-      {enough ? (
-        <Button type="button" variant="secondary" onClick={() => void make()} disabled={!file || busy}>
-          {busy ? "Making your looks… (about 30 seconds)" : `Make ${allowance.advisorRunImages} looks for me`}
-        </Button>
-      ) : (
-        <p className={styles.hint}>
-          {allowance.freeLeftToday > 0 ? (
-            <>Only {allowance.freeLeftToday} free {allowance.freeLeftToday === 1 ? "picture" : "pictures"} left today: try single looks in the <Link href="/style-gallery">AI Style Gallery</Link>.</>
-          ) : (
-            <>Today&apos;s free looks are used up. Come back tomorrow for more.</>
-          )}
+    <div className={styles.studioGrid}>
+      <section className={styles.studioCard} aria-labelledby="look-ideas">
+        <div className={styles.studioTop}>
+          <h2 id="look-ideas">Find your inspiration</h2>
+          <div className={styles.filters} aria-label="Filter suggested looks">
+            {(["All", "Women", "Men"] as const).map((group) => (
+              <button key={group} type="button" aria-pressed={filter === group} onClick={() => setFilter(group)}>{group}</button>
+            ))}
+          </div>
+        </div>
+        <div className={styles.suggestionGrid}>
+          {suggestions.filter((look) => filter === "All" || look.group === filter).map((look) => (
+            <button key={look.name} type="button" className={styles.suggestion} disabled={busy}
+              aria-pressed={prompt === look.prompt} onClick={() => setPrompt(look.prompt)}>
+              <Image src={`/landing/${look.image}.webp`} alt="" width={640} height={640} sizes="(max-width: 680px) 42vw, 220px" />
+              <span>{look.name}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className={styles.studioCard} aria-labelledby="create-look">
+        <h2 id="create-look">Create your look</h2>
+        <div className={styles.photoWell}>
+          <PhotoPicker id="style-advisor-file" file={file} onFile={setFile} onError={setError} disabled={busy} />
+        </div>
+        <div className={styles.promptHeading}>
+          <label htmlFor="look-description">Describe your hairstyle</label>
+          <VoicePrompt disabled={busy} onText={(text) => setPrompt(text.slice(0, 400))} />
+        </div>
+        <textarea id="look-description" className={styles.prompt} rows={3} maxLength={400} value={prompt}
+          placeholder="Try: shoulder-length layers with soft waves…" disabled={busy} onChange={(event) => setPrompt(event.target.value)} />
+        <p className={styles.hint}>Your browser may use its speech service to transcribe your voice. Review the text before generating.</p>
+        {error && <p className={styles.errorBanner} role="alert">{error}</p>}
+        <p className={styles.creditsNote} role="status">
+          {!allowance ? "Checking your allowance…" : !allowance.available ? "Gemini previews are currently unavailable."
+            : `${allowance.freeLeftToday} of ${allowance.freePerDay} free images left today.`}
         </p>
-      )}
-      <p className={styles.privacyNote}>Your photo is sent to Google Gemini only to make these looks. FastQue does not store it unless you save a look.</p>
+        <Button type="button" className={styles.generateButton} onClick={() => void make()} disabled={!enough || !file || busy}>
+          {busy ? "Generating with Gemini…" : prompt.trim() ? "Generate my look" : `Surprise me with ${required} looks`}
+        </Button>
+        {allowance?.available && !enough && (
+          <p className={styles.hint}>{allowance.freeLeftToday ? "Choose or describe a hairstyle to make one image." : "Your free looks reset tomorrow."}</p>
+        )}
+        <p className={styles.privacyNote}>Gemini uses your photo and hairstyle description to make your preview. FastQue stores a result only when you save it.</p>
+      </section>
     </div>
   );
 }

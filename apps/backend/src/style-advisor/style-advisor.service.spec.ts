@@ -102,6 +102,21 @@ describe('StyleAdvisorService', () => {
     expect(provider.generate).not.toHaveBeenCalled();
   });
 
+  it('passes a trimmed hairstyle description and reserves one image', async () => {
+    const file = makeFile();
+    const out = await service.generate('u1', file, undefined, '  Soft shoulder-length layers  ');
+    expect(provider.generate).toHaveBeenCalledWith(file.buffer, file.mimetype, [{
+      id: 'custom', name: 'Custom hairstyle', kind: 'hair', description: 'Soft shoulder-length layers',
+    }]);
+    expect(out.freeLeftToday).toBe(5);
+  });
+
+  it('rejects overlong descriptions before reserving quota', async () => {
+    await expect(service.generate('u1', makeFile(), undefined, 'x'.repeat(401))).rejects.toMatchObject({ status: 400 });
+    expect(store.used('u1')).toBe(0);
+    expect(provider.generate).not.toHaveBeenCalled();
+  });
+
   it('a free Advisor run uses 3 of the 6 free pictures, no Premium needed', async () => {
     const file = makeFile();
     const out = await service.generate('u1', file);

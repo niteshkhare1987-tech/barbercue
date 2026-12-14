@@ -16,10 +16,11 @@ export function getAllowance(): Promise<StyleAdvisorAllowanceDto> {
   return apiFetch<StyleAdvisorAllowanceDto>(`${BASE}/${STYLE_ADVISOR_PATHS.allowance}`);
 }
 
-export function makeLooks(photo: File, styleId?: string): Promise<StyleAdvisorResultDto> {
+export function makeLooks(photo: File, styleId?: string, prompt?: string): Promise<StyleAdvisorResultDto> {
   const form = new FormData();
   form.append("image", photo);
   if (styleId) form.append("styleId", styleId);
+  if (prompt) form.append("prompt", prompt);
   return apiFetch<StyleAdvisorResultDto>(`${BASE}/${STYLE_ADVISOR_PATHS.generate}`, { method: "POST", body: form });
 }
 

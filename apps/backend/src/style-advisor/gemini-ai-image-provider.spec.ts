@@ -64,6 +64,20 @@ describe('GeminiAiImageProvider', () => {
     expect(prompt).toContain('Change only the facial hair');
   });
 
+  it('sends the customer description with their photo for a single custom image', async () => {
+    generateContentMock.mockResolvedValue(imagePart('b3V0cHV0'));
+    const provider = new GeminiAiImageProvider('test-key');
+    const description = 'Shoulder-length layers with caramel highlights';
+    const results = await provider.generate(Buffer.from('photo'), 'image/jpeg', [
+      { id: 'custom', name: 'Custom hairstyle', kind: 'hair', description },
+    ]);
+    expect(generateContentMock).toHaveBeenCalledTimes(1);
+    const parts = generateContentMock.mock.calls[0][0].contents[0].parts;
+    expect(parts[0].text).toContain(JSON.stringify(description));
+    expect(parts[1].inlineData.mimeType).toBe('image/jpeg');
+    expect(results[0].styleId).toBe('custom');
+  });
+
   it('never logs or embeds the source image bytes in the outgoing request text', async () => {
     generateContentMock.mockResolvedValue(imagePart('b3V0cHV0'));
     const provider = new GeminiAiImageProvider('test-key');
