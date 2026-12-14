@@ -189,3 +189,24 @@
     gap: 10px;
   }
 }
+
+:global(html[data-theme="dark"]) .formCard {
+  --bc-ink: var(--fq-public-dark-ink);
+  --bc-muted: var(--fq-public-dark-muted);
+  --bc-navy-text: var(--fq-public-dark-gold);
+  background: linear-gradient(145deg, var(--fq-public-dark-panel), var(--fq-public-dark-field));
+}
+
+:global(html[data-theme="dark"]) .securityCard {
+  --fq-void: var(--fq-public-dark-field);
+  --fq-charcoal: var(--fq-public-dark-panel);
+  --fq-hairline: var(--fq-public-dark-border);
+  --fq-text: var(--fq-public-dark-ink);
+  --fq-text-muted: var(--fq-public-dark-muted);
+  --fq-text-faint: var(--fq-public-dark-muted);
+  --fq-orange: var(--fq-public-dark-coral);
+  --tv-bg-rgba-255-255-255-a0_04: var(--fq-public-dark-field);
+  color-scheme: dark;
+  border-color: var(--fq-public-dark-border);
+  background: var(--fq-public-dark-field);
+}

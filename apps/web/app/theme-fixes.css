@@ -340,3 +340,14 @@ html[data-theme="light"] {
 html[data-theme="light"] {
   --tvx-fade-211e29: rgba(245, 243, 247, 0.65);
 }
+
+/* FastQue's dark landing palette for public guides, policies and onboarding. */
+html[data-theme="dark"] {
+  --fq-public-dark-panel: #24152a;
+  --fq-public-dark-field: #170e1c;
+  --fq-public-dark-ink: #fff2f7;
+  --fq-public-dark-muted: #e5cdda;
+  --fq-public-dark-gold: #ffe1a7;
+  --fq-public-dark-coral: #ff9c9e;
+  --fq-public-dark-border: #9d627e;
+}

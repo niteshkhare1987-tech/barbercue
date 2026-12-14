@@ -162,3 +162,28 @@
     padding-top: 30px;
   }
 }
+
+:global(html[data-theme="dark"]) .page {
+  background: radial-gradient(ellipse at 85% 0%, #44203a 0%, transparent 55%), #0e0a12;
+}
+
+:global(html[data-theme="dark"]) .article {
+  --bc-ink: var(--fq-public-dark-ink);
+  --bc-muted: var(--fq-public-dark-muted);
+  --bc-navy-text: var(--fq-public-dark-gold);
+  --bc-brand-coral: var(--fq-public-dark-coral);
+  --bc-border: var(--fq-public-dark-border);
+  background: var(--fq-public-dark-panel);
+}
+
+:global(html[data-theme="dark"]) .stack > section { background: var(--fq-public-dark-field); }
+:global(html[data-theme="dark"]) .contents a {
+  border-color: var(--fq-public-dark-border);
+  background: var(--fq-public-dark-field);
+}
+:global(html[data-theme="dark"]) .contents a:hover {
+  color: var(--fq-public-dark-field);
+  background: var(--fq-public-dark-gold);
+}
+:global(html[data-theme="dark"]) .notice { background: var(--fq-public-dark-field); }
+:global(html[data-theme="dark"]) .article a:focus-visible { outline-color: var(--fq-public-dark-gold); }

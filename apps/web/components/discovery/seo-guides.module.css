@@ -41,3 +41,13 @@
 .steps li { padding-left: .35rem; margin: .8rem 0; }
 .links { display: flex; flex-wrap: wrap; gap: .8rem 1.25rem; margin-top: 1.5rem; }
 .links a { color: var(--accent, #9d264c); font-weight: 700; text-underline-offset: .2em; }
+
+:global(html[data-theme="dark"]) .page {
+  --ink: var(--fq-public-dark-ink);
+  --muted: var(--fq-public-dark-muted);
+  --accent: var(--fq-public-dark-coral);
+  --border: var(--fq-public-dark-border);
+}
+
+:global(html[data-theme="dark"]) .section h2 { color: var(--fq-public-dark-gold); }
+:global(html[data-theme="dark"]) .links a { text-decoration: underline; }
