@@ -13,8 +13,11 @@ export const OWNER_SHELL_PATH = /^\/dashboard\/(salons\/[^/]+|admin)(\/.*)?$/;
 // header/footer step aside there too (Issue DropBox #6: a fresh screen for customers).
 export const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
 
-export function HideOnOwnerShell({ children }: { children: ReactNode }) {
+const STUDENT_PORTAL_PATH = /^\/work(?:\/(?:jobs|me)(?:\/.*)?)?\/?$/;
+
+export function HideOnOwnerShell({ children, studentLinks }: { children: ReactNode; studentLinks?: ReactNode }) {
   const pathname = usePathname();
   if (pathname === "/style-advisor" || OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
+  if (STUDENT_PORTAL_PATH.test(pathname)) return <>{studentLinks}</>;
   return <>{children}</>;
 }

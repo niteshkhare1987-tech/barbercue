@@ -6,7 +6,7 @@ import "./theme-fixes.css";
 import { THEME_BOOT_SCRIPT } from "../components/theme/ThemeSwitcher";
 import { AuthProvider } from "../lib/auth-context";
 import { SiteHeader } from "../components/layout/SiteHeader";
-import { SiteFooter } from "../components/layout/SiteFooter";
+import { SiteFooter, StudentPortalLinks } from "../components/layout/SiteFooter";
 import { HideOnOwnerShell } from "../components/layout/HideOnOwnerShell";
 import { SITE_URL } from "../lib/seo";
 import { UniqueVisitorTracker } from "../components/analytics/UniqueVisitorTracker";
@@ -74,7 +74,7 @@ export default function RootLayout({
         <AuthProvider>
           <SiteHeader />
           {children}
-          <HideOnOwnerShell>
+          <HideOnOwnerShell studentLinks={<StudentPortalLinks />}>
             <SiteFooter />
           </HideOnOwnerShell>
         </AuthProvider>
