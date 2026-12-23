@@ -75,7 +75,7 @@ export function OwnerVoiceSettings() {
         device rather than synced to every phone.
       </p>
 
-      <div style={{ display: "grid", gap: 12, maxWidth: 560 }}>
+      <div className={styles.formGrid}>
         <label>
           <span style={{ display: "block", fontSize: 13, fontWeight: 650, marginBottom: 5 }}>
             Announcement language
@@ -142,11 +142,11 @@ export function OwnerVoiceSettings() {
         </label>
 
         {previewWarning && (
-          <p role="alert" style={{ margin: 0, color: "var(--bc-warn)", fontSize: 12 }}>
+          <p role="alert" className={styles.formGridFull} style={{ margin: 0, color: "var(--bc-warn)", fontSize: 12 }}>
             {previewWarning}
           </p>
         )}
-        <div>
+        <div className={styles.formGridFull}>
           <Button type="button" variant="outline" onClick={preview}>
             Preview selected voice
           </Button>

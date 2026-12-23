@@ -137,7 +137,7 @@ export function AdminProblemReports() {
   }, [load]);
 
   return (
-    <main className={s.page} style={{ maxWidth: 1000 }}>
+    <main className={s.page} style={{ maxWidth: "var(--fq-page-max-width, 1000px)" }}>
       <h1 className={s.title}>FastQue Issue DropBox</h1>
       <p className={s.lead}>Issues dropped from inside FastQue, with screenshots. Co-founder issues are handled first.</p>
       <a className={s.btn} href="/issue-dropbox" target="_blank" rel="noopener noreferrer">

@@ -2,7 +2,7 @@
 .page {
   position: relative;
   isolation: isolate;
-  width: min(1320px, 100%);
+  width: 100%;
   margin: 0 auto;
   padding: 4px 0 48px;
   color: var(--tv-fg-f7f7fb, #f7f7fb);

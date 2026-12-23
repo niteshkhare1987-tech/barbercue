@@ -111,7 +111,7 @@ export function ProfileSection({ salonId }: { salonId: string }) {
       {error && <p className={`${styles.banner} ${styles.bannerError}`} role="alert">{error}</p>}
       {!form && !error && <p className={styles.loadingText}>Loading…</p>}
       {form && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 480 }}>
+        <div className={styles.formGrid}>
           <label>
             <span style={{ display: "block", fontSize: 13, marginBottom: 4 }}>Shop name</span>
             <input
@@ -157,7 +157,7 @@ export function ProfileSection({ salonId }: { salonId: string }) {
               style={{ width: "100%", padding: "10px 12px", borderRadius: 8, border: "1px solid var(--bc-border)", background: "var(--bc-surface)", color: "var(--bc-ink)" }}
             />
           </label>
-          <label>
+          <label className={styles.formGridFull}>
             <span style={{ display: "block", fontSize: 13, marginBottom: 4 }}>Description</span>
             <textarea
               value={form.description}
@@ -167,14 +167,16 @@ export function ProfileSection({ salonId }: { salonId: string }) {
             />
           </label>
           {/* Optional helper. It only fills the box above; saving stays the owner's explicit step below. */}
-          <DescriptionAssistant salonId={salonId} onUse={(text) => update({ description: text })} />
-          <div>
+          <div className={styles.formGridFull}>
+            <DescriptionAssistant salonId={salonId} onUse={(text) => update({ description: text })} />
+          </div>
+          <div className={styles.formGridFull}>
             <Button type="button" variant="secondary" onClick={() => void save()} disabled={saving}>
               {saving ? "Saving…" : "Save profile"}
             </Button>
           </div>
           {saved && (
-            <p role="status" style={{ color: "var(--bc-success)", fontSize: 13 }}>
+            <p role="status" className={styles.formGridFull} style={{ color: "var(--bc-success)", fontSize: 13 }}>
               Saved.
             </p>
           )}

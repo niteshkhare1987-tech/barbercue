@@ -32,19 +32,22 @@
   min-height: calc(100vh - 64px);
 }
 
+/* Standalone, these pages are a narrow centred column. Inside the owner/admin shell, `.content`
+   (owner.module.css) sets the two --fq-page-* variables so they fill the workspace instead. Do not
+   match these classes by name from another file: production builds rename them. */
 .page {
-  padding: 2.5rem 1.25rem 3rem;
-  max-width: 720px;
+  padding: var(--fq-page-padding, 2.5rem 1.25rem 3rem);
+  max-width: var(--fq-page-max-width, 720px);
   margin: 0 auto;
 }
 
 .analyticsPage {
-  max-width: 1080px;
+  max-width: var(--fq-page-max-width, 1080px);
 }
 
 .pageWide {
-  padding: 2.5rem 1.25rem 3rem;
-  max-width: 780px;
+  padding: var(--fq-page-padding, 2.5rem 1.25rem 3rem);
+  max-width: var(--fq-page-max-width, 780px);
   margin: 0 auto;
 }
 
@@ -113,6 +116,17 @@
   flex-wrap: wrap;
   align-items: flex-end;
   margin: var(--bc-space-4) 0 var(--bc-space-5);
+}
+
+/* Short form fields side by side: as many columns as fit, one on phones. */
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.formGridFull {
+  grid-column: 1 / -1;
 }
 
 .fieldWrap {
@@ -816,7 +830,7 @@
 
   .page,
   .pageWide {
-    padding-inline: 16px;
+    padding-inline: var(--fq-page-padding, 16px);
   }
 
   .setupNav {

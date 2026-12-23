@@ -53,7 +53,7 @@ export default function LandingOffersPage() {
   }
 
   return (
-    <section style={{ display: "grid", gap: 18, maxWidth: 760 }}>
+    <section style={{ display: "grid", gap: 18, maxWidth: "var(--fq-page-max-width, 760px)" }}>
       <header>
         <h1>Homepage Offers</h1>
         <p>Manage the promotions shown under the homepage search. These cards display offer information. Checkout discounts are managed separately.</p>

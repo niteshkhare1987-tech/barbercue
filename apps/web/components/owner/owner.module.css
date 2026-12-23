@@ -547,24 +547,18 @@
 }
 
 .content {
+  /* Pages that predate the shell (dashboard.module.css .page / .pageWide) read these, so they use
+     the full workspace width instead of their standalone narrow column. */
+  --fq-page-max-width: none;
+  --fq-page-padding: 0;
   padding: 22px 24px 96px;
-  max-width: 1480px;
   width: 100%;
-  margin: 0 auto;
 }
 .content > * {
   min-width: 0;
 }
 .content:focus {
   outline: none;
-}
-/* Pages that predate the shell centre themselves in a narrow column (dashboard.module.css .page /
-   .pageWide). Inside the shell they use the full content width instead. */
-.content :global(main[class*="dashboard-module"]) {
-  max-width: none;
-  width: 100%;
-  margin: 0;
-  padding: 0;
 }
 
 /* ---------- tablet & mobile ---------- */

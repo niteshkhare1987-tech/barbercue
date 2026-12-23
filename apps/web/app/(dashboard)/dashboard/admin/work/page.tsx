@@ -70,7 +70,7 @@ export default function AdminWorkPage() {
   const ask = (q: string) => (typeof window === "undefined" ? null : window.prompt(q));
 
   return (
-    <main className={styles.page} style={{ maxWidth: 1280 }}>
+    <main className={styles.page} style={{ maxWidth: "var(--fq-page-max-width, 1280px)" }}>
       <div>
         <h1 className={styles.title}>FastQue Work</h1>
         <p className={styles.sub}>Marketplace control centre. Every action here is recorded in the audit trail. {canWrite ? "" : canReview ? "" : "You have read-only access."}</p>

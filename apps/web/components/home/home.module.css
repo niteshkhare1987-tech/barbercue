@@ -1,5 +1,5 @@
 /* FastQue Home - uses the shared FastQue tokens (globals.css); no new palette. Mobile first. */
-.page { width: 100%; max-width: 1120px; margin: 0 auto; padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page { width: 100%; max-width: var(--fq-page-max-width, 1120px); margin: 0 auto; padding: 16px 16px 96px; display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .narrow { max-width: 720px; }
 .hero { border-radius: 22px; padding: 24px 18px; background: var(--bc-brand-navy); color: #fff; display: grid; gap: 14px; position: relative; overflow: hidden; }
 .hero::after { content: ""; position: absolute; inset: auto -90px -140px auto; width: 320px; height: 320px; border-radius: 50%; background: var(--bc-brand-gradient); opacity: 0.4; }

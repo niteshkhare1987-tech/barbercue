@@ -32,7 +32,7 @@ export default function LandingMediaPage() {
   }
 
   return (
-    <section style={{ display: "grid", gap: 18, maxWidth: 900 }}>
+    <section style={{ display: "grid", gap: 18, maxWidth: "var(--fq-page-max-width, 900px)" }}>
       <div><h1>Homepage videos</h1><p>Upload muted-loop-ready MP4 clips, up to 16 MB each. Clips play in upload order.</p><Link href="/">View homepage →</Link></div>
       <form onSubmit={async (event) => {
         event.preventDefault();
