@@ -24,6 +24,7 @@ import { usePopularServices } from "../../lib/use-popular-services";
 import { offeredServiceIds, useBookingStage, type BookingStage } from "../../lib/use-booking-stage";
 import { QueueStatusPanel } from "./QueueStatusPanel";
 import { QueueFeedbackCard } from "./QueueFeedbackCard";
+import { AgreeLine } from "../legal/AgreeLine";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
 import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
@@ -262,6 +263,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
         <p className={styles.reassure}>No Gmail login needed. The contact number is not verified.</p>
       </div>
       <p className={styles.reassure}>We&apos;ll keep your place — no need to stay by the counter.</p>
+      <AgreeLine document="CUSTOMER_TERMS" />
       </div>
       </div>
     </div>

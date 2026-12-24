@@ -10,8 +10,10 @@ import {
   type CrmCallInput,
   type CrmCallLogInput,
   type CrmCallQueueDto,
+  type CrmLeadStatus,
   type CrmMeetingDto,
   type CrmMeetingInput,
+  type CrmMeetingStatus,
   type CrmMeetingUpdateInput,
   type CrmPageDto,
   type CrmRangeQuery,
@@ -22,6 +24,7 @@ import {
   type CrmTaskUpdateInput,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
+import { earliest } from '../common/idle-gate/idle-gate';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CrmAccessService,
@@ -29,6 +32,7 @@ import {
   type CrmActor,
 } from './crm-access.service';
 import { logLeadActivity, notifyCrm } from './crm-events';
+import { crmReminderGate } from './crm-reminder-gate';
 import { employeeSelect, toEmployeeRef } from './crm-leads.service';
 
 const taskInclude = {
@@ -59,6 +63,20 @@ const callInclude = {
 } satisfies Prisma.CrmCallInclude;
 
 const OPEN_TASK: CrmTaskStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'BLOCKED'];
+const OPEN_MEETING: CrmMeetingStatus[] = [
+  'SCHEDULED',
+  'CONFIRMED',
+  'RESCHEDULED',
+];
+const CLOSED_LEAD: CrmLeadStatus[] = [
+  'ONBOARDED',
+  'LOST',
+  'REJECTED',
+  'DUPLICATE',
+  'INVALID_CONTACT',
+];
+const HOUR_MS = 3600_000;
+const STALE_ONBOARDING_MS = 3 * 864e5;
 const d = (v: string | null | undefined) => (v ? new Date(v) : null);
 
 export function toTaskDto(
@@ -274,6 +292,7 @@ export class CrmActivityService {
       );
       return t;
     });
+    crmReminderGate.arm();
     return toTaskDto(row);
   }
 
@@ -384,6 +403,7 @@ export class CrmActivityService {
         );
       return t;
     });
+    crmReminderGate.arm();
     return toTaskDto(row);
   }
 
@@ -518,6 +538,7 @@ export class CrmActivityService {
       );
       return m;
     });
+    crmReminderGate.arm();
     return toMeetingDto(row);
   }
 
@@ -634,6 +655,7 @@ export class CrmActivityService {
         );
       return updated;
     });
+    crmReminderGate.arm();
     return toMeetingDto(row);
   }
 
@@ -797,6 +819,7 @@ export class CrmActivityService {
         `call:${call.id}`,
       );
     });
+    crmReminderGate.arm();
     return toCallDto(
       await this.prisma.crmCall.findUniqueOrThrow({
         where: { id: call.id },
@@ -888,6 +911,7 @@ export class CrmActivityService {
         );
       }
     });
+    crmReminderGate.arm();
     if (input.outcome === 'MEETING_SCHEDULED' && input.meetingAt)
       await this.createMeeting(a, {
         leadId: call.leadId,
@@ -932,10 +956,10 @@ export class CrmActivityService {
         )
       )
         sent += 1;
-    const soon = new Date(now.getTime() + 3600_000);
+    const soon = new Date(now.getTime() + HOUR_MS);
     const meetings = await this.prisma.crmMeeting.findMany({
       where: {
-        status: { in: ['SCHEDULED', 'CONFIRMED', 'RESCHEDULED'] },
+        status: { in: OPEN_MEETING },
         startsAt: { gte: now, lt: soon },
       },
       select: {
@@ -984,15 +1008,7 @@ export class CrmActivityService {
     const missed = await this.prisma.employeeCrmLead.findMany({
       where: {
         nextFollowUpAt: { lt: now },
-        status: {
-          notIn: [
-            'ONBOARDED',
-            'LOST',
-            'REJECTED',
-            'DUPLICATE',
-            'INVALID_CONTACT',
-          ],
-        },
+        status: { notIn: CLOSED_LEAD },
       },
       select: {
         id: true,
@@ -1018,7 +1034,7 @@ export class CrmActivityService {
     const stale = await this.prisma.salonOnboardingApplication.findMany({
       where: {
         status: { in: ['DRAFT', 'CHANGES_REQUESTED'] },
-        updatedAt: { lt: new Date(now.getTime() - 3 * 864e5) },
+        updatedAt: { lt: new Date(now.getTime() - STALE_ONBOARDING_MS) },
       },
       select: {
         id: true,
@@ -1041,5 +1057,50 @@ export class CrmActivityService {
       )
         sent += 1;
     return sent;
+  }
+
+  /** When the next reminder after `now` becomes due; the same five sources as remind(). */
+  async nextReminderAt(now: Date): Promise<Date | null> {
+    const [task, meeting, call, lead, onboarding] = await Promise.all([
+      this.prisma.crmTask.findFirst({
+        where: { status: { in: OPEN_TASK }, dueAt: { gte: now } },
+        orderBy: { dueAt: 'asc' },
+        select: { dueAt: true },
+      }),
+      this.prisma.crmMeeting.findFirst({
+        where: {
+          status: { in: OPEN_MEETING },
+          startsAt: { gte: new Date(now.getTime() + HOUR_MS) },
+        },
+        orderBy: { startsAt: 'asc' },
+        select: { startsAt: true },
+      }),
+      this.prisma.crmCall.findFirst({
+        where: { outcome: null, scheduledAt: { gte: now } },
+        orderBy: { scheduledAt: 'asc' },
+        select: { scheduledAt: true },
+      }),
+      this.prisma.employeeCrmLead.findFirst({
+        where: { nextFollowUpAt: { gte: now }, status: { notIn: CLOSED_LEAD } },
+        orderBy: { nextFollowUpAt: 'asc' },
+        select: { nextFollowUpAt: true },
+      }),
+      this.prisma.salonOnboardingApplication.findFirst({
+        where: {
+          status: { in: ['DRAFT', 'CHANGES_REQUESTED'] },
+          updatedAt: { gte: new Date(now.getTime() - STALE_ONBOARDING_MS) },
+        },
+        orderBy: { updatedAt: 'asc' },
+        select: { updatedAt: true },
+      }),
+    ]);
+    return earliest(
+      task?.dueAt,
+      meeting && new Date(meeting.startsAt.getTime() - HOUR_MS),
+      call?.scheduledAt,
+      lead?.nextFollowUpAt,
+      onboarding &&
+        new Date(onboarding.updatedAt.getTime() + STALE_ONBOARDING_MS),
+    );
   }
 }

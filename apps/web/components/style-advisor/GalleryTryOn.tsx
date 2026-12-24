@@ -121,7 +121,7 @@ export function GalleryTryOn() {
           ) : (
             <p className={styles.hint}>Today&apos;s free looks are used up. Come back tomorrow for more.</p>
           )}
-          <p className={styles.privacyNote}>{allowance?.queued ? "Your photo is sent to FastQue's own computer only to make this look, and is not kept. The finished picture is saved in My Looks." : "Your photo is sent to Google Gemini only to make this look. FastQue does not store it unless you save the look."}</p>
+          {allowance && <p className={styles.privacyNote}>{allowance.queued ? "Your photo is sent to FastQue's own computer only to make this look, and is not kept. The finished picture is saved in My Looks." : "Your photo is sent to Google Gemini only to make this look. FastQue does not store it unless you save the look."}</p>}
         </section>
       )}
       <StyleCatalog onTry={pick} />

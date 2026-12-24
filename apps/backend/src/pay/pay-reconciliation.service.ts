@@ -5,6 +5,7 @@ import { PAY_GATEWAY, type PayGateway } from './gateway/pay-gateway';
 import { PayAuditService } from './pay-audit.service';
 import { configuredPayProvider, payAutoRefundOnFulfilmentFailure, payEnabled } from './pay-config';
 import { PayIntentsService } from './pay-intents.service';
+import { payReconcileGate } from './pay-reconcile-gate';
 import { PayRefundsService } from './pay-refunds.service';
 import { PayRouteService } from './pay-route.service';
 import { PAYABLE_RESOLVERS, type PayableResolver } from './payables/payable';
@@ -21,13 +22,16 @@ type Item = { intentId: string | null; kind: string; detail: string };
  *  3. Paid-but-unfulfilled intents without a refund get one (when auto-refund is on).
  *  4. Missing or failed Route transfers are (re)sent.
  *  5. Today's provider settlement lines are compared with our captured payments.
- * Runs every PAY_RECONCILE_INTERVAL_SECONDS (default 300; 0 disables) and on demand by an admin.
+ * Runs every PAY_RECONCILE_INTERVAL_SECONDS (default 300; 0 disables) while something is waiting
+ * (see payReconcileGate), as a safety check every 6 hours, and on demand by an admin.
  */
 @Injectable()
 export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PayReconciliationService.name);
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  /** A refund could not be created in the last run and must be tried again. */
+  private refundMissing = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -46,7 +50,7 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
   onModuleInit(): void {
     const seconds = Number(process.env.PAY_RECONCILE_INTERVAL_SECONDS ?? 300);
     if (!payEnabled() || configuredPayProvider() === 'none' || !Number.isFinite(seconds) || seconds <= 0) return;
-    this.timer = setInterval(() => void this.run(null).catch((e) => this.logger.error(`Reconciliation failed: ${(e as Error).message}`)), Math.max(60, seconds) * 1000);
+    this.timer = setInterval(() => void this.tick().catch((e) => this.logger.error(`Reconciliation failed: ${(e as Error).message}`)), Math.max(60, seconds) * 1000);
     this.timer.unref();
   }
 
@@ -54,9 +58,22 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) clearInterval(this.timer);
   }
 
+  private async tick(): Promise<void> {
+    await payReconcileGate.run(async () => {
+      await this.run(null);
+      const [intent, refund, transfer] = await Promise.all([
+        this.prisma.payIntent.findFirst({ where: { status: { in: [PayIntentStatus.CREATED, PayIntentStatus.ATTEMPTED] } }, select: { id: true } }),
+        this.prisma.payRefund.findFirst({ where: { status: { in: [PayRefundStatus.APPROVED, PayRefundStatus.PROCESSING] } }, select: { id: true } }),
+        this.prisma.payTransfer.findFirst({ where: { status: PayTransferStatus.PENDING }, select: { id: true } }),
+      ]);
+      return intent || refund || transfer || this.refundMissing ? new Date() : null;
+    });
+  }
+
   async run(triggeredById: string | null) {
     if (this.running) return null;
     this.running = true;
+    this.refundMissing = false;
     const run = await this.prisma.payReconciliationRun.create({ data: { triggeredById } });
     const items: Item[] = [];
     let checked = 0;
@@ -126,6 +143,7 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
             .createRefund(o.id, { reason: 'FULFILMENT_FAILED', note: o.failureReason, requestedById: null, autoApprove: true })
             .catch(() => null);
           if (r) await this.refunds.execute(r.id);
+          else this.refundMissing = true;
         }
       }
 
@@ -147,7 +165,8 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
         const r = await this.refunds
           .createRefund(i.id, { reason: 'CANCELLED_BY_BUSINESS', note: v.reason, requestedById: null, autoApprove: v.auto })
           .catch(() => null);
-        if (r && v.auto) await this.refunds.execute(r.id);
+        if (!r) this.refundMissing = true;
+        else if (v.auto) await this.refunds.execute(r.id);
         items.push({ intentId: i.id, kind: v.auto ? 'CANCELLED_AFTER_PAYMENT_REFUNDED' : 'CANCELLED_AFTER_PAYMENT_REVIEW', detail: v.reason });
       }
 

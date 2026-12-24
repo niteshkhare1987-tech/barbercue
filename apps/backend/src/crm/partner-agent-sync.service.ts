@@ -18,6 +18,7 @@ import { AppException } from '../common/exceptions/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { isContactLedgerConfigured } from '../salon-setup/contact-ledger.config';
 import { logLeadActivity, notifyCrm } from './crm-events';
+import { crmReminderGate } from './crm-reminder-gate';
 
 type Tx = Prisma.TransactionClient;
 interface Actor {
@@ -131,8 +132,10 @@ export class PartnerAgentSyncService {
   async sync(input: PartnerAgentSyncInput): Promise<PartnerAgentSyncResponse> {
     const actor = await this.actor();
     const results: PartnerAgentSyncResponse['results'] = [];
-    for (const r of input.results)
+    for (const r of input.results) {
       results.push(await this.applyWithRetry(actor, r));
+      crmReminderGate.arm(); // here, because a later result may fail
+    }
     return {
       results,
       suppressions: await this.suppress(actor, input.suppressions),

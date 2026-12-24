@@ -218,3 +218,57 @@ export async function quiesceSessions(sql, sleep, { busyTries = 18, busyWaitMs =
   if (left !== 0) throw new Error(`source still has ${left} client session(s) after the freeze`);
   return { endedIdle: ended };
 }
+
+// ---- Tracking issue (reports and alerts) --------------------------------------------------------
+// `gh(method, path, body)` is the GitHub API call, passed in so that these are testable without a network.
+export const ISSUE_LABEL = "neon-cu-guard";
+// GitHub refuses comment number 2501 on an issue (403). Issue #421 got there on 23 Dec 2026.
+export const ISSUE_FULL_AT = 2400;
+
+/** Open tracking issues, newest first. The endpoint also returns pull requests; those are left out. */
+async function openIssues(gh, repo) {
+  const found = await gh("GET", `/repos/${repo}/issues?state=open&labels=${ISSUE_LABEL}&sort=created&direction=desc&per_page=100`);
+  return found.filter((i) => !i.pull_request);
+}
+
+/**
+ * Number of the issue to post in: the newest open one, or a new one when there is none or it is nearly
+ * full. Full issues are closed after their successor exists; if closing fails, the report still goes out.
+ */
+export async function trackingIssue(gh, repo, log) {
+  const open = await openIssues(gh, repo);
+  let current = open[0];
+  if (!current || current.comments >= ISSUE_FULL_AT) {
+    current = await gh("POST", `/repos/${repo}/issues`, {
+      title: "Neon CU guard - daily usage and automatic database switches",
+      body: "Automated report from `.github/workflows/neon-cu-guard.yml`. Daily Neon compute usage, warnings, and every automatic switch (or refusal) are posted here."
+        + (current ? `\n\nContinues #${current.number}, which has reached GitHub's limit of 2500 comments.` : ""),
+      labels: [ISSUE_LABEL], assignees: [repo.split("/")[0]],
+    });
+  }
+  for (const full of open.filter((i) => i.number !== current.number && i.comments >= ISSUE_FULL_AT)) {
+    try {
+      await gh("PATCH", `/repos/${repo}/issues/${full.number}`, { state: "closed" });
+    } catch (e) {
+      log(`could not close the full issue #${full.number}:`, e.message);
+    }
+  }
+  return current.number;
+}
+
+/**
+ * True when the daily report of this IST day is already in the newest open issue. GitHub ignores sort and
+ * direction for the comments of one issue (oldest first, always), so today's are asked for with `since`.
+ */
+export async function reportedToday(gh, repo, now) {
+  const [issue] = await openIssues(gh, repo);
+  if (!issue) return false;
+  const today = istDay(now);
+  const since = new Date(`${today}T00:00:00+05:30`).toISOString();
+  for (let page = 1; ; page++) {
+    const comments = await gh("GET", `/repos/${repo}/issues/${issue.number}/comments?since=${since}&per_page=100&page=${page}`);
+    // `since` looks at the last change, so an old comment that was edited today comes back too.
+    if (comments.some((c) => istDay(new Date(c.created_at)) === today && /Daily Neon usage/.test(c.body || ""))) return true;
+    if (comments.length < 100) return false;
+  }
+}

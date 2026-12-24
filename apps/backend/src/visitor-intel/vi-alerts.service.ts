@@ -6,11 +6,14 @@ import {
   type ViAlertKind,
   type ViAlertRuleInput,
 } from '@barbercue/shared';
+import { IdleGate } from '../common/idle-gate/idle-gate';
 import { PrismaService } from '../prisma/prisma.service';
 import { ViConfigService } from './vi-config.service';
 import { ViIngestService } from './vi-ingest.service';
 import { num, viNotFound } from './vi-common';
 import { viSendEmail } from './vi-mailer';
+
+const QUARTER_MS = 15 * 60_000;
 
 /** Sensible defaults created on first use; thresholds are editable on the Alerts page. */
 const DEFAULT_RULES: Array<
@@ -123,6 +126,10 @@ const DEFAULT_RULES: Array<
 export class ViAlertsService {
   private readonly logger = new Logger(ViAlertsService.name);
   private lastBotCount = 0;
+  private readonly gate = new IdleGate();
+  private lastProcessed = 0;
+  /** The lowest bot-alert threshold, known since the last evaluation. */
+  private botAlertAt = Infinity;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -158,6 +165,16 @@ export class ViAlertsService {
   }
 
   async upsertRule(id: string | null, input: ViAlertRuleInput, userId: string) {
+    const row = await this.saveRule(id, input, userId);
+    this.gate.arm();
+    return row;
+  }
+
+  private async saveRule(
+    id: string | null,
+    input: ViAlertRuleInput,
+    userId: string,
+  ) {
     const data = { ...input, severity: input.severity };
     if (id) {
       if (!(await this.prisma.viAlertRule.findUnique({ where: { id } })))
@@ -200,14 +217,77 @@ export class ViAlertsService {
     });
   }
 
+  /**
+   * Evaluates after new visitor events, a burst of bots or a rule change, and when silence itself
+   * would be a traffic drop; otherwise it makes no query (see IdleGate).
+   */
   @Cron('*/15 * * * *')
   async tick(): Promise<void> {
     if (!ViConfigService.envEnabled()) return;
-    await this.evaluate().catch((e) =>
-      this.logger.warn(
-        `alert evaluation failed: ${e instanceof Error ? e.message : e}`,
-      ),
-    );
+    const { bots, processed } = this.ingest.stats;
+    const news =
+      processed !== this.lastProcessed ||
+      bots - this.lastBotCount >= this.botAlertAt;
+    this.lastProcessed = processed;
+    if (!news && !this.gate.isOpen()) {
+      this.lastBotCount = bots; // the bot alert counts one quarter hour, not the whole rest
+      return;
+    }
+    await this.gate
+      .run(async () => {
+        const now = new Date();
+        await this.evaluate(now);
+        return this.nextTrafficDropAt(now);
+      }, news)
+      .catch((e) =>
+        this.logger.warn(
+          `alert evaluation failed: ${e instanceof Error ? e.message : e}`,
+        ),
+      );
+  }
+
+  /**
+   * TRAFFIC_DROP is the alert that silence itself raises, so a silent site must still get it on time.
+   * Assuming nobody else comes, returns the first quarter hour of the next day in which such a rule
+   * would fire (same sums as check()). The other rules look at what visitors did: they wait for the
+   * next visitor, or at the latest for the safety check.
+   */
+  private async nextTrafficDropAt(now: Date): Promise<Date | null> {
+    const rules = await this.prisma.viAlertRule.findMany({
+      where: { enabled: true, kind: 'TRAFFIC_DROP' },
+    });
+    if (!rules.length) return null;
+    const widest = Math.max(...rules.map((r) => r.windowMinutes)) * 60_000;
+    const from = new Date(now.getTime() - 7 * 86_400_000 - widest);
+    const rows = await this.prisma.$queryRaw<
+      Array<{ slot: number; n: number }>
+    >`SELECT FLOOR(EXTRACT(EPOCH FROM "startedAt") / 900)::int AS slot, COUNT(*)::int AS n FROM vi_sessions WHERE "startedAt" >= ${from} AND "isBot" = false GROUP BY 1`;
+    const perSlot = new Map(rows.map((r) => [r.slot, r.n]));
+    const sessions = (end: number, slots: number) => {
+      let n = 0;
+      for (let s = end - slots; s < end; s++) n += perSlot.get(s) ?? 0;
+      return n;
+    };
+    const slotNow = Math.floor(now.getTime() / QUARTER_MS);
+    for (let end = slotNow + 1; end <= slotNow + 96; end++)
+      for (const r of rules) {
+        const at = end * QUARTER_MS;
+        if (
+          r.lastFiredAt &&
+          at - r.lastFiredAt.getTime() < r.cooldownMinutes * 60_000
+        )
+          continue;
+        const slots = Math.ceil(r.windowMinutes / 15);
+        let base = 0;
+        for (let d = 1; d <= 7; d++) base += sessions(end - d * 96, slots);
+        base /= 7;
+        if (
+          base >= 10 &&
+          ((base - sessions(end, slots)) / base) * 100 >= r.threshold
+        )
+          return new Date(at);
+      }
+    return null;
   }
 
   /** Evaluates every enabled rule once (respecting cooldowns). Returns the alerts fired. */
@@ -216,6 +296,9 @@ export class ViAlertsService {
     const rules = await this.prisma.viAlertRule.findMany({
       where: { enabled: true },
     });
+    this.botAlertAt = Math.min(
+      ...rules.filter((r) => r.kind === 'BOT_ACTIVITY').map((r) => r.threshold),
+    );
     let fired = 0;
     const botsNow = this.ingest.stats.bots;
     const botDelta = botsNow - this.lastBotCount;

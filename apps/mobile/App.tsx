@@ -5,9 +5,10 @@ import * as Updates from 'expo-updates';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useFonts } from 'expo-font';
-import { Fraunces_500Medium, Fraunces_600SemiBold } from '@expo-google-fonts/fraunces';
+import { Fraunces_500Medium, Fraunces_500Medium_Italic, Fraunces_600SemiBold, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
 import {
   WorkSans_400Regular,
+  WorkSans_400Regular_Italic,
   WorkSans_500Medium,
   WorkSans_600SemiBold,
   WorkSans_700Bold,
@@ -20,8 +21,10 @@ import { ThemeProvider, useStatusBarStyle } from './lib/theme-mode';
 /** The app-wide status bar, following the theme ("As designed": light text, as before). */
 function ThemedStatusBar() {
   const themed = useStatusBarStyle('light');
-  const { status } = useAuth();
-  // Signed in, every page sits under the dark FastQue brand bar (components/TopBrandBar), so the
+  const { status, user } = useAuth();
+  // Guests and customers: each page sets its own (site/SitePage).
+  if (status !== 'loading' && (!user || getAuthenticatedDestination(user) === 'customer')) return null;
+  // Signed in, every other page sits under the dark FastQue brand bar (components/TopBrandBar), so the
   // status bar icons are always light there.
   return <StatusBar style={status === 'authenticated' ? 'light' : themed} />;
 }
@@ -36,12 +39,14 @@ import RootNavigator from './navigation/RootNavigator';
 import OwnerNavigator from './navigation/OwnerNavigator';
 import StaffNavigator from './navigation/StaffNavigator';
 import EmployeeNavigator from './navigation/EmployeeNavigator';
+import SiteNavigator, { SiteOrEarlier } from './navigation/SiteNavigator';
 import RestrictedSessionScreen from './screens/RestrictedSessionScreen';
 import { getAuthenticatedDestination } from './lib/auth-routing';
 import { navigationRef } from './navigation/navigation-ref';
 import { replayPendingOwnerBookingPushNavigation } from './lib/push-navigation';
 import { PushNotificationCoordinator } from './components/PushNotificationCoordinator';
 import { FieldTrackingCoordinator } from './components/employee/FieldTrackingCoordinator';
+import { TermsGate } from './time/Terms';
 
 const FOREGROUND_UPDATE_MIN_BACKGROUND_MS = 30_000;
 
@@ -121,12 +126,15 @@ function Root() {
   return (
     <NavigationContainer ref={navigationRef} onReady={replayPendingOwnerBookingPushNavigation}>
       <OfflineBanner />
-      {status === 'authenticated' && user ? (
+      {status === 'authenticated' && user && getAuthenticatedDestination(user) !== 'customer' ? (
         <BrandedShell>
           <AuthenticatedNavigator user={user} />
         </BrandedShell>
       ) : (
-        <AuthStack />
+        // Guests and customers see the website's own pages, so the app looks exactly like the mobile website.
+        <SiteOrEarlier earlier={status === 'authenticated' && user ? <BrandedShell><AuthenticatedNavigator user={user} /></BrandedShell> : <AuthStack />}>
+          <SiteNavigator />
+        </SiteOrEarlier>
       )}
     </NavigationContainer>
   );
@@ -155,11 +163,20 @@ export default function App() {
   // the auth-status check below, rather than a second splash/loading mechanism.
   const [fontsLoaded] = useFonts({
     Fraunces_500Medium,
+    Fraunces_500Medium_Italic,
     Fraunces_600SemiBold,
+    Fraunces_600SemiBold_Italic,
     WorkSans_400Regular,
+    WorkSans_400Regular_Italic,
     WorkSans_500Medium,
     WorkSans_600SemiBold,
     WorkSans_700Bold,
+    // The guest and customer screens (time/look.ts).
+    'AnekLatin-Regular': require('./assets/fonts/AnekLatin-Regular.ttf'),
+    'AnekLatin-Medium': require('./assets/fonts/AnekLatin-Medium.ttf'),
+    'AnekLatin-SemiBold': require('./assets/fonts/AnekLatin-SemiBold.ttf'),
+    'AnekLatin-Bold': require('./assets/fonts/AnekLatin-Bold.ttf'),
+    'AnekLatinCondensed-Bold': require('./assets/fonts/AnekLatinCondensed-Bold.ttf'),
   });
 
   return (
@@ -184,7 +201,7 @@ export default function App() {
             <>
               <PushNotificationCoordinator />
               <FieldTrackingCoordinator />
-              <Root />
+              <TermsGate><Root /></TermsGate>
               <MaintenanceOverlay />
               <ThemedStatusBar />
             </>

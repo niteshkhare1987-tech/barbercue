@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { InventoryUnit } from '@barbercue/shared';
 import OwnerInventoryScreen from '../OwnerInventoryScreen';
@@ -51,6 +51,16 @@ describe('OwnerInventoryScreen', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: 'Synthetic shampoo', unit: InventoryUnit.EACH, reorderThreshold: 0 }) }),
     ));
     expect(getByText('Inventory')).toBeTruthy();
+  });
+
+  it('gives every section button room for its name', async () => {
+    const { getAllByText } = await render(<OwnerInventoryScreen />);
+    await waitFor(() => expect(apiFetch).toHaveBeenCalledWith('dashboard/salons/salon-1/inventory/report'));
+    for (const name of ['Overview', 'Scan / add stock', 'Stock', 'History', 'Categories', 'Suppliers', 'Service recipes', 'Product usage', 'Predictions', 'Reports']) {
+      const button = getAllByText(name)[0].parent;
+      expect(StyleSheet.flatten(button?.props.style)).not.toHaveProperty('flex');
+      expect(StyleSheet.flatten(button?.parent?.props.style)).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    }
   });
 
   it('uses one idempotency key for a purchase and exposes movement history', async () => {

@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..', '..');
 const DEVANAGARI = /[\u0900-\u097f]/;
 const walk = (dir: string): string[] =>
   fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.name === '__tests__' ? [] : e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx?$/.test(e.name) ? [`${dir}/${e.name}`] : []));
-const sources = ['components', 'screens', 'navigation', 'lib'].flatMap(walk);
+const sources = ['components', 'screens', 'navigation', 'lib', 'time'].flatMap(walk);
 
 afterEach(() => setCurrentLanguage(Language.EN));
 

@@ -12,6 +12,7 @@ jest.mock('next/link', () => ({ __esModule: true, default: ({ children }) => <a>
 jest.mock('../../ui/Button', () => ({ Button: ({ children, variant, fullWidth, ...props }) => <button {...props}>{children}</button> }));
 jest.mock('../../auth/GoogleIdentityButton', () => ({ GoogleIdentityButton: () => null }));
 jest.mock('../../queue/QueueStatusPanel', () => ({ QueueStatusPanel: () => <p>In the queue</p> }));
+jest.mock('../../legal/AgreeLine', () => ({ AgreeLine: () => null }));
 
 const services = Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, name: `Haircut ${i}`, category: 'Hair', price: 100, durationMinutes: 30 }));
 let tree;

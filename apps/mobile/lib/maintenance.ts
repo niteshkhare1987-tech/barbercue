@@ -25,7 +25,7 @@ export async function checkMaintenance(res: Response): Promise<void> {
   if (res.ok || ![404, 502, 503, 504].includes(res.status)) return;
   let text = '';
   try {
-    text = res.status === 404 ? await res.clone().text() : '';
+    text = await res.clone().text();
   } catch {
     text = '';
   }

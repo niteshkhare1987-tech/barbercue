@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { payReconcileGate } from './pay-reconcile-gate';
 import type { Tx } from './payables/payable';
 
 /** Append-only payment audit trail (a DB trigger refuses UPDATE/DELETE on pay_audit_logs). */
@@ -27,5 +28,7 @@ export class PayAuditService {
         metadata: (entry.metadata ?? undefined) as Prisma.InputJsonValue | undefined,
       },
     });
+    // Every payment change is logged here, so this is where the reconciliation is woken.
+    if (entry.entityType !== 'PayReconciliationRun') payReconcileGate.arm();
   }
 }

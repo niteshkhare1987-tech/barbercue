@@ -37,7 +37,7 @@ const COPY = {
     search: 'Search products', searchHint: 'Name, SKU or barcode', searchAction: 'Search',
     lowStock: 'Show low stock', allStock: 'Show all stock', low: 'Low stock', stock: 'On hand',
     value: 'Estimated stock value', itemCount: 'Products', lowCount: 'Low-stock products',
-    purchase: 'Purchase', opening: 'Opening stock', adjustment: 'Adjustment', consumption: 'Used in shop', supplier: 'Supplier (optional)', noSupplier: 'No supplier', reference: 'Bill or invoice number (optional)', note: 'Note (optional)', consumptionHint: 'The server refuses this if there is not enough stock, and then nothing is recorded.', edit: 'Edit', stockTab: 'Stock', categoriesTab: 'Categories', suppliersTab: 'Suppliers', recipesTab: 'Service recipes', usageTab: 'Product usage', predictionsTab: 'Predictions', overviewTab: 'Overview', reportsTab: 'Reports', scanTab: 'Scan / add stock', quantity: 'Quantity',
+    purchase: 'Purchase', opening: 'Opening stock', adjustment: 'Adjustment', consumption: 'Used in shop', supplier: 'Supplier (optional)', noSupplier: 'No supplier', reference: 'Bill or invoice number (optional)', note: 'Note (optional)', consumptionHint: 'The server refuses this if there is not enough stock, and then nothing is recorded.', edit: 'Edit', stockTab: 'Stock', categoriesTab: 'Categories', suppliersTab: 'Suppliers', recipesTab: 'Service recipes', usageTab: 'Product usage', predictionsTab: 'Predictions', overviewTab: 'Overview', historyTab: 'History', reportsTab: 'Reports', scanTab: 'Scan / add stock', quantity: 'Quantity',
     unitCost: 'Unit cost', direction: 'Increase or decrease', increase: 'Increase', decrease: 'Decrease',
     reason: 'Reason (required for adjustment)', saveMovement: 'Record stock movement',
     add: 'Save product', more: 'Load more', history: 'Movement history', hideHistory: 'Hide history',
@@ -56,7 +56,7 @@ const COPY = {
     search: 'उत्पाद खोजें', searchHint: 'नाम, SKU या बारकोड', searchAction: 'खोजें',
     lowStock: 'कम स्टॉक दिखाएँ', allStock: 'सभी स्टॉक दिखाएँ', low: 'कम स्टॉक', stock: 'मौजूद',
     value: 'अनुमानित स्टॉक मूल्य', itemCount: 'उत्पाद', lowCount: 'कम स्टॉक वाले उत्पाद',
-    purchase: 'खरीद', opening: 'शुरुआती स्टॉक', adjustment: 'समायोजन', consumption: 'दुकान में उपयोग', supplier: 'सप्लायर (वैकल्पिक)', noSupplier: 'कोई सप्लायर नहीं', reference: 'बिल या इनवॉइस नंबर (वैकल्पिक)', note: 'नोट (वैकल्पिक)', consumptionHint: 'स्टॉक कम हो तो सर्वर इसे मना करता है और कुछ दर्ज नहीं होता।', edit: 'संपादित करें', stockTab: 'स्टॉक', categoriesTab: 'श्रेणियाँ', suppliersTab: 'सप्लायर', recipesTab: 'सेवा रेसिपी', usageTab: 'उत्पाद उपयोग', predictionsTab: 'अनुमान', overviewTab: 'सारांश', reportsTab: 'रिपोर्ट', scanTab: 'स्कैन / स्टॉक जोड़ें', quantity: 'मात्रा',
+    purchase: 'खरीद', opening: 'शुरुआती स्टॉक', adjustment: 'समायोजन', consumption: 'दुकान में उपयोग', supplier: 'सप्लायर (वैकल्पिक)', noSupplier: 'कोई सप्लायर नहीं', reference: 'बिल या इनवॉइस नंबर (वैकल्पिक)', note: 'नोट (वैकल्पिक)', consumptionHint: 'स्टॉक कम हो तो सर्वर इसे मना करता है और कुछ दर्ज नहीं होता।', edit: 'संपादित करें', stockTab: 'स्टॉक', categoriesTab: 'श्रेणियाँ', suppliersTab: 'सप्लायर', recipesTab: 'सेवा रेसिपी', usageTab: 'उत्पाद उपयोग', predictionsTab: 'अनुमान', overviewTab: 'सारांश', historyTab: 'इतिहास', reportsTab: 'रिपोर्ट', scanTab: 'स्कैन / स्टॉक जोड़ें', quantity: 'मात्रा',
     unitCost: 'प्रति इकाई लागत', direction: 'बढ़ाएँ या घटाएँ', increase: 'बढ़ाएँ', decrease: 'घटाएँ',
     reason: 'कारण (समायोजन के लिए ज़रूरी)', saveMovement: 'स्टॉक मूवमेंट दर्ज करें',
     add: 'उत्पाद सहेजें', more: 'और लोड करें', history: 'मूवमेंट इतिहास', hideHistory: 'इतिहास छिपाएँ',
@@ -290,9 +290,9 @@ export default function OwnerInventoryScreen() {
   return (
     <Screen contentStyle={styles.content} refreshing={loading} onRefresh={() => void load()}>
       <SectionHeader eyebrow="OWNER" title={copy.title} subtitle={copy.subtitle} />
-      <View style={styles.filterRow}>
+      <View style={styles.tabRow}>
         {(['overview', 'scan', 'stock', 'history', 'categories', 'suppliers', 'recipes', 'usage', 'predictions', 'reports'] as const).map((id) => (
-          <Button key={id} title={id === 'history' ? 'History' : id === 'overview' ? copy.overviewTab : id === 'scan' ? copy.scanTab : id === 'reports' ? copy.reportsTab : id === 'stock' ? copy.stockTab : id === 'categories' ? copy.categoriesTab : id === 'suppliers' ? copy.suppliersTab : id === 'recipes' ? copy.recipesTab : id === 'usage' ? copy.usageTab : copy.predictionsTab} variant={tab === id ? 'secondary' : 'outline'} onPress={() => setTab(id)} style={styles.filterButton} />
+          <Button key={id} title={id === 'history' ? copy.historyTab : id === 'overview' ? copy.overviewTab : id === 'scan' ? copy.scanTab : id === 'reports' ? copy.reportsTab : id === 'stock' ? copy.stockTab : id === 'categories' ? copy.categoriesTab : id === 'suppliers' ? copy.suppliersTab : id === 'recipes' ? copy.recipesTab : id === 'usage' ? copy.usageTab : copy.predictionsTab} variant={tab === id ? 'secondary' : 'outline'} onPress={() => setTab(id)} style={styles.tabButton} />
         ))}
       </View>
       {tab === 'categories' && <CategoriesPanel salonId={selectedSalonId} />}
@@ -425,6 +425,10 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginBottom: space[3] },
   choice: { minHeight: 40, paddingHorizontal: space[3] },
   action: { marginTop: space[3] },
+  // Ten sections: each button is as wide as its name and the row wraps. Sharing one line left no
+  // room for the text, so only empty boxes were visible on a phone.
+  tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2], marginBottom: space[4] },
+  tabButton: { flexGrow: 1, minHeight: 44, paddingVertical: space[2], paddingHorizontal: space[3] },
   filterRow: { flexDirection: 'row', gap: space[2], marginTop: space[2], marginBottom: space[2] },
   filterButton: { flex: 1 },
   empty: { color: color.muted, fontFamily: font.bodyRegular, fontSize: fontSize.sm, paddingVertical: space[3] },

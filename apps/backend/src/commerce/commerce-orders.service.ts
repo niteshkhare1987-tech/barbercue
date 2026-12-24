@@ -28,6 +28,7 @@ import {
   type CommerceTransitionInput,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { payReconcileGate } from '../pay/pay-reconcile-gate';
 import { ShopOrderService } from '../shop/shop-order.service';
 import {
   CommerceCatalogService,
@@ -927,6 +928,7 @@ export class CommerceOrdersService {
     to: CommerceOrderStatus,
     dedupe: string,
   ) {
+    payReconcileGate.arm(); // an order paid online and then cancelled is refunded
     return this.outbox.add(tx, {
       dedupeKey: `commerce:${dedupe}`,
       userId: o.customerUserId,

@@ -1,0 +1,93 @@
+.title.title {
+  font-size: clamp(2rem, 6vw, 3.2rem);
+  line-height: 1.12;
+}
+
+.short.short {
+  margin-top: 26px;
+  padding: 20px 22px;
+  border-left: 4px solid var(--bc-brand-coral);
+  border-radius: 0 var(--bc-radius-md) var(--bc-radius-md) 0;
+  background: color-mix(in srgb, var(--bc-brand-orange) 9%, var(--tv-bg-ffffff, #fff));
+}
+
+.short.short h2 {
+  font-size: 1.25rem;
+}
+
+.short.short li {
+  color: var(--bc-ink);
+}
+
+.company {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.company > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.company dt {
+  min-width: 150px;
+  color: var(--bc-muted);
+}
+
+.company dd {
+  margin: 0;
+  color: var(--bc-ink);
+  font-weight: 600;
+}
+
+.more.more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 22px;
+  margin-top: 20px;
+}
+
+.index.index {
+  display: grid;
+  gap: 0;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.index li {
+  border-bottom: 1px solid var(--bc-border);
+}
+
+.index.index li > a {
+  display: grid;
+  gap: 2px;
+  padding: 16px 0;
+  text-decoration: none;
+}
+
+.index span {
+  color: var(--bc-muted);
+  font-weight: 400;
+}
+
+:global(html[data-theme="dark"]) .short.short {
+  background: var(--fq-public-dark-field);
+}
+
+.agree {
+  margin: 14px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  opacity: 0.86;
+}
+
+.agree a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

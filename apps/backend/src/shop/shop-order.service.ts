@@ -20,9 +20,11 @@ import {
   type ShopQuoteDto,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
+import { IdleGate } from '../common/idle-gate/idle-gate';
 import { PrismaService } from '../prisma/prisma.service';
 import { availableUnits, reservedUnits } from './shop-stock';
 import { armCommerceOutbox } from '../commerce/commerce-outbox-signal';
+import { payReconcileGate } from '../pay/pay-reconcile-gate';
 
 type Actor = 'SELLER' | 'CUSTOMER' | 'SYSTEM' | 'ADMIN';
 
@@ -125,6 +127,8 @@ export function toOrderDto(o: OrderRow, viewer: Actor): ShopOrderDto {
 @Injectable()
 export class ShopOrderService {
   private readonly log = new Logger(ShopOrderService.name);
+  private readonly expiryGate = new IdleGate();
+
   constructor(private readonly prisma: PrismaService) {}
 
   private async loadListings(
@@ -386,6 +390,7 @@ export class ShopOrderService {
         },
       );
       armCommerceOutbox(); // after commit: the outbox sweep tells the salon about the new order
+      this.expiryGate.arm(order.acceptBy);
       return {
         order: toOrderDto(order, 'CUSTOMER'),
         accessToken: orderAccessToken(order.id),
@@ -654,6 +659,7 @@ export class ShopOrderService {
       },
     );
     armCommerceOutbox(); // after commit: the outbox sweep collects the status event
+    payReconcileGate.arm(); // an order paid online and then cancelled is refunded
     const row = await this.prisma.shopOrder.findUniqueOrThrow({
       where: { id: updated },
       include: orderInclude,
@@ -661,8 +667,21 @@ export class ShopOrderService {
     return toOrderDto(row, actor);
   }
 
-  /** Orders nobody accepted in time stop holding stock (they already stop counting at acceptBy). */
+  /** Expires orders on time, and makes no query until the next order is due (see IdleGate). */
   @Cron('*/10 * * * *')
+  async tick(): Promise<void> {
+    await this.expiryGate.run(async () => {
+      await this.expireStale();
+      const next = await this.prisma.shopOrder.findFirst({
+        where: { status: 'PLACED' },
+        orderBy: { acceptBy: 'asc' },
+        select: { acceptBy: true },
+      });
+      return next?.acceptBy ?? null;
+    });
+  }
+
+  /** Orders nobody accepted in time stop holding stock (they already stop counting at acceptBy). */
   async expireStale(): Promise<number> {
     const stale = await this.prisma.shopOrder.findMany({
       where: { status: 'PLACED', acceptBy: { lt: new Date() } },

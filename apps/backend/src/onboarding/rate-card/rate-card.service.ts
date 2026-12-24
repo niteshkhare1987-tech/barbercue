@@ -22,6 +22,7 @@ import {
   type RateCardPublishResultDto,
 } from '@barbercue/shared';
 import { AppException } from '../../common/exceptions/app.exception';
+import { IdleGate, earliest } from '../../common/idle-gate/idle-gate';
 import { PrismaService } from '../../prisma/prisma.service';
 import { PrivateObjectStorageService } from '../../storage/private-object-storage.service';
 import {
@@ -50,6 +51,9 @@ const GENERAL_DURATION_MINUTES = 30;
 /** QUEUED rows older than this are picked up by the sweep (the immediate run normally wins). */
 const QUEUED_PICKUP_MS = 60_000;
 const SWEEP_BATCH = 5;
+/** When the sweep takes a menu that was queued at `queuedAt`. */
+const pickupAt = (queuedAt: Date) =>
+  new Date(queuedAt.getTime() + QUEUED_PICKUP_MS);
 
 type ImportWithItems = Prisma.RateCardImportGetPayload<{
   include: { items: true; media: { select: { originalFilename: true } } };
@@ -224,6 +228,7 @@ export class RateCardService {
   private readonly logger = new Logger(RateCardService.name);
   /** IRISH answers one photo at a time; a second request would only slow both down. */
   private selfHostedBusy = false;
+  private readonly gate = new IdleGate();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -277,11 +282,14 @@ export class RateCardService {
         },
         select: { id: true, queuedAt: true },
       });
+      const next = earliest(...queued.map((q) => q.queuedAt));
+      if (next) this.gate.arm(pickupAt(next));
       // A queue time in the future means "try again later" (the reader was offline).
       const due = queued.filter((q) => q.queuedAt.getTime() <= Date.now());
       for (const q of due) this.runInBackground(q.id);
       return due.map((q) => q.id);
     } catch (err) {
+      this.gate.arm(); // the menu may be queued already
       this.logger.error(
         `Could not queue rate-card reading for application ${applicationId}: ${err instanceof Error ? err.message : 'unknown'}`,
       );
@@ -574,11 +582,21 @@ export class RateCardService {
       where: { id: importId, status: 'RUNNING' },
       data: { finishedAt: new Date(), ...data },
     });
+    if (data.status === 'QUEUED')
+      this.gate.arm(pickupAt(data.queuedAt as Date));
   }
 
-  /** Recovers work lost to a restart and picks up queued retries. Claiming keeps it single-run. */
+  /** Every 2 minutes while a menu is waiting or being read; otherwise no query (see IdleGate). */
   @Cron('*/2 * * * *')
-  async sweep(now = new Date()): Promise<void> {
+  async tick(): Promise<void> {
+    await this.gate.run(() => this.sweep());
+  }
+
+  /**
+   * Recovers work lost to a restart and picks up queued retries. Claiming keeps it single-run.
+   * Returns when the next menu is due: null when none is waiting or being read.
+   */
+  async sweep(now = new Date()): Promise<Date | null> {
     const stale = new Date(now.getTime() - STALE_RUNNING_MS);
     await this.prisma.rateCardImport.updateMany({
       where: {
@@ -618,6 +636,23 @@ export class RateCardService {
         );
       }
     }
+    const [queued, running] = await Promise.all([
+      this.prisma.rateCardImport.findFirst({
+        where: { status: 'QUEUED' },
+        orderBy: { queuedAt: 'asc' },
+        select: { queuedAt: true },
+      }),
+      this.prisma.rateCardImport.findFirst({
+        where: { status: 'RUNNING' },
+        orderBy: { startedAt: 'asc' },
+        select: { startedAt: true },
+      }),
+    ]);
+    return earliest(
+      queued && pickupAt(queued.queuedAt),
+      running?.startedAt &&
+        new Date(running.startedAt.getTime() + STALE_RUNNING_MS),
+    );
   }
 
   // ---------- Admin review ----------
@@ -689,6 +724,7 @@ export class RateCardService {
         },
       });
     });
+    this.gate.arm(pickupAt(new Date()));
     this.runInBackground(importId);
     return this.overview(user, applicationId);
   }

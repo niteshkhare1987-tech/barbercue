@@ -12,38 +12,63 @@ export function filtersQuery(f: Partial<ViFilters>, extra: Record<string, string
   return params.toString();
 }
 
-/** Loads a Visitor Intelligence endpoint; refetches when `key` changes; keeps the last good data while reloading. */
+/**
+ * Loads a Visitor Intelligence endpoint; refetches when `key` changes; keeps the last good data while reloading.
+ * If a background refresh of the SAME request fails, the data stays and `error` is set beside it. If a different
+ * request (new filter, page or period) fails, the old data is dropped so it is never shown under the new filter.
+ */
 export function useVi<T>(path: string | null, key: string, opts: { pollMs?: number } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [tick, setTick] = useState(0);
-  const active = useRef(true);
+  const loadedPath = useRef<string | null>(null);
+  const wantedPath = useRef<string | null>(null);
+  const sequence = useRef(0);
+  const applied = useRef(0);
   const reload = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
-    active.current = true;
     if (!path) return;
+    wantedPath.current = path;
     const timer = window.setTimeout(() => {
+      const id = ++sequence.current;
+      // An answer counts only for the filters still on screen, and never over a newer answer. A refresh of the
+      // same request does not cancel the one in flight, so frequent live updates cannot starve a slow response.
+      const accept = () => {
+        if (wantedPath.current !== path || id < applied.current) return false;
+        applied.current = id;
+        return true;
+      };
       setLoading(true);
       apiFetch<T>(path)
         .then((d) => {
-          if (!active.current) return;
+          if (!accept()) return;
+          loadedPath.current = path;
           setData(d);
           setError(null);
         })
         .catch((e: unknown) => {
-          if (active.current) setError(e instanceof ApiError ? e.message : "Could not load this data.");
+          if (!accept()) return;
+          if (loadedPath.current !== path) {
+            loadedPath.current = null;
+            setData(null);
+          }
+          setError(e instanceof ApiError ? e.message : "Could not load this data.");
         })
         .finally(() => {
-          if (active.current) setLoading(false);
+          if (id === sequence.current) setLoading(false);
         });
     }, 0);
-    return () => {
-      active.current = false;
-      window.clearTimeout(timer);
-    };
+    return () => window.clearTimeout(timer);
   }, [path, key, tick]);
+
+  useEffect(
+    () => () => {
+      wantedPath.current = null;
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!opts.pollMs) return;

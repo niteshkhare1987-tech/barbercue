@@ -95,7 +95,8 @@
   .topbar { flex-wrap: wrap; }
   .brand { order: -2; margin-right: auto; }
   .topActions { order: -1; }
-  .search { flex-basis: 100%; }
+  /* Its own row, next to the city. Twice the class: the rule for all sizes comes later in this file. */
+  .search.search { flex: 1 1 180px; }
 }
 .search {
   flex: 1;

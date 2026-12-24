@@ -97,6 +97,9 @@
   /* The inherited dark text-shadow shows through transparent text and muddies the gold. */
   text-shadow: none;
   filter: drop-shadow(0 2px 6px rgba(90, 0, 35, 0.45));
+  /* The colour only reaches as far as the box: room for the tail of the "g". */
+  padding-bottom: 0.2em;
+  margin-bottom: -0.2em;
 }
 .lead {
   margin: 14px 0 0;
@@ -183,6 +186,10 @@
 @container (max-width: 169px) {
   .quickArt { width: 48px; height: 48px; }
   .quickTitle { font-size: 0.84rem; }
+}
+@container (max-width: 139px) {
+  .quickArt { width: 36px; height: 36px; }
+  .quickTitle { font-size: 0.78rem; }
 }
 .quickGo {
   position: absolute;
@@ -321,8 +328,8 @@
   .hero { --mw: 62%; }
   .heroText { max-width: 66%; padding: 20px 16px 28px; }
   .quick { gap: 12px; }
-  .quickCard { min-height: 100px; gap: 8px; padding: 10px 42px 10px 8px; border-radius: 20px; }
-  .quickGo { width: 32px; height: 32px; right: 8px; margin-top: -16px; }
+  .quickCard { min-height: 100px; gap: 6px; padding: 10px 32px 10px 8px; border-radius: 20px; }
+  .quickGo { width: 24px; height: 24px; right: 6px; margin-top: -12px; }
   .nextInner .nextSalon { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -27,7 +27,7 @@ describe('FastQue Home in Hindi', () => {
     const { KindBadge } = require('../HomeUi');
     const saved = {};
     global.IS_REACT_ACT_ENVIRONMENT = true;
-    global.window = { localStorage: { getItem: (k) => saved[k] ?? null } };
+    global.window = { localStorage: { getItem: (k) => saved[k] ?? null }, addEventListener: () => {}, removeEventListener: () => {} };
     const shown = () => {
       let r;
       act(() => { r = create(<KindBadge kind="INDEPENDENT_PROFESSIONAL" label="Independent FastQue Professional" />); });

@@ -4,7 +4,7 @@ import { Role } from '@barbercue/shared';
 import { PayButton } from '../PayButton';
 import { AdminPay } from '../AdminPay';
 import { apiFetch } from '../../../lib/api';
-import { payLinksEnabled, policyPagesEnabled } from '../../../lib/dashboard-flags';
+import { payLinksEnabled } from '../../../lib/dashboard-flags';
 import { canOpenAdminPath } from '../../../lib/admin-route-access';
 
 jest.mock('next/navigation', () => ({
@@ -38,7 +38,6 @@ describe('FastQue Pay flags', () => {
     expect(payLinksEnabled(undefined)).toBe(false);
     expect(payLinksEnabled('1')).toBe(false);
     expect(payLinksEnabled('true')).toBe(true);
-    expect(policyPagesEnabled(undefined)).toBe(false);
   });
 
   it('opens admin payments only to platform finance roles', () => {

@@ -20,6 +20,7 @@ import { OtpService } from '../auth/services/otp.service';
 import { DbDeadlineSchedulerService } from '../common/db-deadline-scheduler/db-deadline-scheduler.service';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { payReconcileGate } from '../pay/pay-reconcile-gate';
 import {
   HomeAvailabilityService,
   type VisitNeed,
@@ -245,6 +246,7 @@ export class HomeBookingService implements OnModuleInit {
       party: actor.party,
       note,
     });
+    payReconcileGate.arm(); // a booking paid online and then cancelled is refunded
     b.status = to;
   }
 

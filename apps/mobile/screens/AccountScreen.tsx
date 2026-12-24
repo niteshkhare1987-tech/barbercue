@@ -308,6 +308,14 @@ export default function AccountScreen() {
         >
           <Text style={styles.revokeText}>Open Privacy Policy</Text>
         </Pressable>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Open FastQue terms and policies"
+          onPress={() => void Linking.openURL('https://fastque.com/legal')}
+          style={styles.privacyLink}
+        >
+          <Text style={styles.revokeText}>Open Terms and Policies</Text>
+        </Pressable>
       </Card>
 
       {isCustomerOnly && <CustomerInvoicesCard language={language} />}

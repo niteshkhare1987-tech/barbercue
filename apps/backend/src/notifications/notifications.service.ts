@@ -11,6 +11,7 @@ import {
   type PaginatedResult,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { crmReminderGate } from '../crm/crm-reminder-gate';
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -323,10 +324,12 @@ export class NotificationsService {
   }
 
   async markAllRead(userId: string): Promise<void> {
-    await this.prisma.notification.updateMany({
+    const { count } = await this.prisma.notification.updateMany({
       where: { userId, channel: NotificationChannel.IN_APP, readAt: null },
       data: { readAt: new Date() },
     });
+    // CRM reminders may be among them: what is still overdue is then reminded again.
+    if (count) crmReminderGate.arm();
   }
 
   /** No stored row = default enabled (see NotificationPreference's schema.prisma doc comment) —

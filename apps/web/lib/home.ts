@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { AUTH_PATHS, formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus, readsHindi, toHinglish } from "@barbercue/shared";
+import { formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus, toHinglish } from "@barbercue/shared";
 import { ApiError, apiFetch } from "./api";
-import { useAuth } from "./auth-context";
 import { newIdempotencyKey } from "./idempotency";
+import { useSiteLanguage } from "./site-language/use-site-language";
 
 /** FastQue Home client helpers. Prices, availability and permissions are always decided by the server. */
 export const money = formatPaise;
@@ -99,29 +99,6 @@ export function useStored<T>(key: string, fallback: T): [T, (v: T) => void] {
     () => fallback,
   );
   return [value, (v: T) => store(key, v)];
-}
-
-/**
- * Picking a language on the website also saves it to the account, so notifications use it too.
- * Picked while signed out: it waits in this browser and is saved once after sign-in.
- */
-export function useChooseLang(): (l: Lang) => void {
-  const { user, refreshMe } = useAuth();
-  const [, setLang] = useStored<Lang | null>("fq-home-lang", null);
-  const [unsaved, setUnsaved] = useStored<Lang | null>("fq-home-lang-unsaved", null);
-  const account = user?.preferredLanguage;
-  useEffect(() => {
-    if (!account || !unsaved) return;
-    const language = unsaved === "hi" ? "HI" : "EN";
-    if (account === language) return setUnsaved(null);
-    // On failure the page keeps the chosen language; saving is tried again on the next visit.
-    apiFetch(`auth/${AUTH_PATHS.language}`, { method: "PATCH", body: JSON.stringify({ language }) }).then(refreshMe).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the setter is new on every render
-  }, [account, unsaved, refreshMe]);
-  return (l) => {
-    setLang(l);
-    setUnsaved(l);
-  };
 }
 
 export interface HomePlace {
@@ -241,17 +218,15 @@ const HI: typeof EN = { tr: (s) => homeHindi(s ?? ""), note: homeHindiNote, when
 const HINGLISH: typeof EN = { tr: (s) => toHinglish(HI.tr(s)), note: (s) => toHinglish(HI.note(s)), when: EN.when, time: EN.time, etaText: (a, b) => toHinglish(HI.etaText(a, b)) };
 
 /** `t` = fixed words by key. `tr` = any finished English sentence, also one worded by the server; what has no Hindi yet stays English. */
-export function useLang(): { lang: Lang; setLang: (l: Lang) => void; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } & typeof EN {
-  const { user } = useAuth();
-  const [stored, setLang] = useStored<Lang | null>("fq-home-lang", null);
-  const account = (user as { preferredLanguage?: string } | null)?.preferredLanguage;
-  const lang: Lang = stored ?? (readsHindi(account) ? "hi" : "en");
-  // A Hinglish account reads the same Hindi in Roman letters, until a language is picked on this page.
-  const roman = !stored && account === "HINGLISH";
+export function useLang(): { lang: Lang; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } & typeof EN {
+  const { language } = useSiteLanguage();
+  const lang: Lang = language === "EN" ? "en" : "hi";
+  // Hinglish is the same Hindi in Roman letters.
+  const roman = language === "HINGLISH";
   const hi = (text: string) => (roman ? toHinglish(text) : text);
   // FastQue staff pages share these components and stay in English.
   const staffPage = usePathname()?.startsWith("/dashboard/admin");
-  return { ...(lang === "hi" && !staffPage ? (roman ? HINGLISH : HI) : EN), lang, setLang, t: (k) => hi(T[k][lang === "hi" ? 1 : 0]), status: (s) => hi(HOME_STATUS_LABEL[s]?.[lang] ?? s) };
+  return { ...(lang === "hi" && !staffPage ? (roman ? HINGLISH : HI) : EN), lang, t: (k) => hi(T[k][lang === "hi" ? 1 : 0]), status: (s) => hi(HOME_STATUS_LABEL[s]?.[lang] ?? s) };
 }
 
 // ---------- DTOs ----------

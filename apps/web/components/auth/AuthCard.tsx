@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AgreeLine } from "../legal/AgreeLine";
 import styles from "./customer-auth.module.css";
 
 export type AuthAudience = "customer" | "owner" | "staff" | "employee" | "admin" | "recovery";
@@ -87,6 +88,7 @@ export function AuthCard({
           </div>
 
           <div className={styles.formBody}>{children}</div>
+          {(audience === "customer" || audience === "owner") && <AgreeLine document={audience === "owner" ? "OWNER_TERMS" : "CUSTOMER_TERMS"} />}
 
           {showAudienceLinks && (
             <nav className={styles.audienceNav} aria-label="Choose sign-in type">

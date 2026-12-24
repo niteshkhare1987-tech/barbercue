@@ -18,6 +18,7 @@ import {
 import { isCustomerActivityType } from "@barbercue/shared";
 import { BrandLockup } from "../ui/BrandLockup";
 import { NotificationBell } from "./NotificationBell";
+import { LanguageSwitcher } from "../language/LanguageSwitcher";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import { CloseIcon, LocationIcon, MenuIcon } from "../landing/icons";
 import styles from "../landing/landing.module.css";
@@ -194,6 +195,7 @@ export function SiteHeader() {
               {/* Company and audience links live in the footer's Customers / Shops / FastQue columns. */}
               <Link href="/dashboard/register-shop">Partner With Us</Link>
               <ShopSwitcher />
+              <LanguageSwitcher />
               <ThemeSwitcher />
               <span className={styles.utilityDivider} aria-hidden="true" />
               <div className={styles.utilityAuth}>
@@ -236,11 +238,19 @@ export function SiteHeader() {
               ))}
             </nav>
 
+            {/* The homepage hides the utility bar, which holds this button at laptop widths elsewhere. */}
+            {isHome && (
+              <div className={styles.homeLanguage}>
+                <LanguageSwitcher />
+              </div>
+            )}
+
             <div className={styles.headerWideRow}>
               <ShopSwitcher />
               <FavoritesLink />
               {isHome && <Link href="#landing-location" className={styles.headerSignIn}>Location</Link>}
               {authenticatedUser && <NotificationBell onlyTypes={isCustomerActivityType} />}
+              <LanguageSwitcher />
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
@@ -255,6 +265,7 @@ export function SiteHeader() {
             {/* Owner (16 Dec): public pages show only the person's customer notifications, never admin or shop ones. */}
             <div className={styles.siteMobileBell}>
               {authenticatedUser && <NotificationBell onlyTypes={isCustomerActivityType} />}
+              <LanguageSwitcher />
               <ThemeSwitcher />
             </div>
 

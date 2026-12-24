@@ -134,3 +134,12 @@ h3 {
   line-height: 1.15;
   letter-spacing: -0.01em;
 }
+
+/* Hindi letters are taller than Latin ones: room for the marks above and below, also inside
+   gradient-coloured heading words, which are cut to their own box. */
+html[lang="hi-IN"] :is(h1, h2, h3) {
+  line-height: 1.3;
+}
+html[lang="hi-IN"] :is(h1, h2) :is(span, em, strong) {
+  padding-block: 0.25em;
+}

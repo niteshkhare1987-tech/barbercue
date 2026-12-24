@@ -2,8 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { CrmActivityService } from './crm-activity.service';
 import { CrmRecordingsService } from './crm-recordings.service';
+import { crmReminderGate } from './crm-reminder-gate';
 
-/** Reminders (deduplicated) every 15 minutes; recording retention purge nightly. */
+/**
+ * Reminders (deduplicated) on the quarter hour, with no query until one is due (see IdleGate);
+ * recording retention purge nightly.
+ */
 @Injectable()
 export class CrmSchedulerService {
   private readonly log = new Logger(CrmSchedulerService.name);
@@ -16,7 +20,11 @@ export class CrmSchedulerService {
   async reminders(): Promise<void> {
     if (process.env.CRM_REMINDERS_ENABLED === 'false') return;
     try {
-      await this.activity.remind();
+      await crmReminderGate.run(async () => {
+        const now = new Date();
+        await this.activity.remind(now);
+        return this.activity.nextReminderAt(now);
+      });
     } catch (error) {
       this.log.warn(
         `CRM reminders failed: ${error instanceof Error ? error.message : String(error)}`,

@@ -21,6 +21,8 @@ export function CustomerFooter({ dark }: { dark?: boolean }) {
           <Link href="/faq">FAQ</Link>
           <Link href="/hr-policy">HR Policy</Link>
           <Link href="/privacy-policy">Privacy Policy</Link>
+          <Link href="/legal">Terms and Policies</Link>
+          <Link href="/grievance">Complaints</Link>
           <Link href="/account-deletion">Account Deletion</Link>
         </nav>
         <p className={styles.footerNote}>

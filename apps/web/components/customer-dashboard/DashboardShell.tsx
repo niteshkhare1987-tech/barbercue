@@ -10,6 +10,7 @@ import { payLinksEnabled } from "../../lib/pay";
 import { BrandLockup } from "../ui/BrandLockup";
 import { isCustomerActivityType } from "@barbercue/shared";
 import { NotificationBell } from "../layout/NotificationBell";
+import { LanguageSwitcher } from "../language/LanguageSwitcher";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import styles from "./dashboard-shell.module.css";
 
@@ -158,6 +159,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </Link>
           <div className={styles.topActions}>
             <NotificationBell onlyTypes={isCustomerActivityType} />
+            <LanguageSwitcher />
             <ThemeSwitcher />
           </div>
         </div>

@@ -2102,6 +2102,8 @@ export class AuthService {
       // Name, gender, address and contact email the person chose to share: personal data, gone with the account.
       avatarKeyToPurge = (await tx.userProfile.findUnique({ where: { userId }, select: { avatarKey: true } }))?.avatarKey ?? null;
       await tx.userProfile.deleteMany({ where: { userId } });
+      // Which terms were accepted and when stays as proof; the network address and device do not.
+      await tx.legalAcceptance.updateMany({ where: { userId }, data: { ip: null, userAgent: null } });
       // Live Queue feedback keeps the rating/comment (shop-owned history) but drops the account link.
       await tx.queueFeedback.updateMany({
         where: { customerId: userId },

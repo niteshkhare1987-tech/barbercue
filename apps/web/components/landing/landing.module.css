@@ -158,6 +158,18 @@
   margin-left: auto;
 }
 
+.homeLanguage {
+  display: none;
+  margin-left: auto;
+  color: #fff;
+}
+
+@media (min-width: 981px) and (max-width: 1599px) {
+  .homeLanguage {
+    display: block;
+  }
+}
+
 .utilityBar {
   background: var(--fq-utility-bg);
   border-bottom: 1px solid var(--tv-bg-rgba-255-255-255-a0_06, rgba(255, 255, 255, 0.06));

@@ -96,6 +96,7 @@ export function PrivacySettings() {
       <h2 id="privacy-title" className={styles.sectionTitle}>Privacy &amp; account</h2>
       <ul style={{ listStyle: "none", padding: 0, margin: "12px 0 0", display: "grid", gap: 10 }}>
         <li><Link href="/privacy-policy">Read the privacy policy</Link></li>
+        <li><Link href="/legal">Terms and policies</Link></li>
         <li>
           <button type="button" className={styles.btnGhost} style={{ padding: 0 }} onClick={() => void clearHistory()}>
             Clear recently viewed history

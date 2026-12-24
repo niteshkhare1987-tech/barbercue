@@ -214,7 +214,7 @@ export function ShopFrame({ children }: { children: ReactNode }) {
       </div>
       <header className={s.nav}>
         <div className={`${s.wrap} ${s.navRow}`}>
-          <Link href="/shop" className={s.brand} aria-label={`FastQue ${SHOP_BRAND_NAME} home`}>
+          <Link href="/shop" className={s.brand} translate="no" aria-label={`FastQue ${SHOP_BRAND_NAME} home`}>
             Fast<em>Que</em> <span className={s.brandTag}>MARKETPLACE</span>
           </Link>
           <nav className={s.navLinks} aria-label="Shop sections">

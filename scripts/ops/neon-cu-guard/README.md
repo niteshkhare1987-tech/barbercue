@@ -4,7 +4,8 @@ Production runs on Neon's **Free plan**: every project gets 100 CU-hours of comp
 live project runs out, Neon suspends the database and FastQue goes down. The guard prevents that.
 
 - **Every day at 09:00 IST** it posts the usage of both FastQue projects to the GitHub issue labelled
-  `neon-cu-guard` (you are assigned, so GitHub e-mails you).
+  `neon-cu-guard` (you are assigned, so GitHub e-mails you). GitHub allows 2500 comments on one issue:
+  at 2400 the guard opens a new issue with the same label and closes the full one.
 - **Every night between 00:00 and 05:30 IST** (a switch must start by 05:30 to finish before 06:00) it checks again. Daytime checks every 3 hours switch at once only when the allowance would run out before the next night (urgent, alert with @mention). If the live project is at **90% or more**
   (or would run out before the next night), and the standby project is less than 50% used, it moves
   production to the standby project. That is the same procedure that was done by hand on 15 Nov 2026:
@@ -74,6 +75,7 @@ them; pull requests from forks cannot. Do not give write access to people you wo
 
 ```bash
 node --test scripts/ops/neon-cu-guard/lib.test.mjs   # decision logic (also run by the workflow before every guard run)
+node --test scripts/ops/neon-cu-guard/tracking-issue.test.mjs   # reports on GitHub (run on pull requests only: a reporting fault must not stop the guard)
 ```
 
 `GUARD_NOW=2026-11-20T21:00:00Z` overrides the clock, for testing only.

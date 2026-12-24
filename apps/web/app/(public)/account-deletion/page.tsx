@@ -53,11 +53,16 @@ export default function AccountDeletionPage() {
           <section>
             <h2>What deletion removes or retains</h2>
             <p>
-              Account deletion removes direct account identifiers, linked sign-in methods, password material, refresh-session records,
+              Account deletion removes direct account identifiers, profile details and picture, linked sign-in methods, password material, refresh-session records,
               phone-keyed OTP requests, customer reviews and attached owner responses, device push registrations, notification preferences
               and in-app notifications. FastQue keeps a de-identified account record only where required to preserve booking, promotional-credit,
               subscription, transaction-integrity or security records. FastQue does not publish a single automatic
               retention period for those records.
+            </p>
+            <p>
+              To also delete chat messages, saved looks, home-service addresses, shop orders, or a job or work profile,
+              email <a href="mailto:support@fastque.com?subject=Privacy%20request">support@fastque.com</a>. FastQue will
+              delete them unless a law requires a record to be kept.
             </p>
             <p>
               This customer flow does not delete a salon, owner, staff or administrator account. Those account types

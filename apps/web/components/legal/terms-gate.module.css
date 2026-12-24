@@ -1,0 +1,208 @@
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482000;
+  background: var(--bc-surface, #fffdf9);
+}
+
+.gate {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #fffdf9;
+  color: #221d1a;
+  font-family: var(--font-body);
+}
+
+.gate[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 20px;
+  background: #15111a;
+}
+
+.top button.out {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 999px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.text {
+  width: min(100% - 40px, 760px);
+  margin: 0 auto;
+  padding: 22px 0 40px;
+  line-height: 1.65;
+}
+
+.text h1 {
+  margin: 18px 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5vw, 2.5rem);
+  line-height: 1.15;
+}
+
+.text h2 {
+  margin: 30px 0 8px;
+  font-size: 1.16rem;
+  line-height: 1.35;
+}
+
+.text h3 {
+  margin: 18px 0 4px;
+  font-size: 1rem;
+}
+
+.text p {
+  margin: 0 0 12px;
+}
+
+.text ul {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding-left: 22px;
+}
+
+.text a,
+.note a {
+  color: #c22c58;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.why {
+  font-size: 1.06rem;
+}
+
+.short {
+  margin: 18px 0 22px;
+  padding: 16px 20px 8px;
+  border-left: 4px solid #e2416f;
+  border-radius: 0 14px 14px 0;
+  background: #fdeff1;
+}
+
+.short h2 {
+  margin-top: 0;
+}
+
+.languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.languages button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #cdc3bb;
+  border-radius: 999px;
+  background: #fff;
+  color: #221d1a;
+  font: inherit;
+  cursor: pointer;
+}
+
+.languages button.on {
+  border-color: #221d1a;
+  background: #221d1a;
+  color: #fff;
+}
+
+.foot {
+  border-top: 1px solid #e4dbd3;
+  background: #fff;
+  box-shadow: 0 -8px 24px rgb(34 29 26 / 0.08);
+}
+
+.footIn {
+  width: min(100% - 40px, 760px);
+  margin: 0 auto;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+}
+
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 6px 0;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.tick input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: #d23a66;
+}
+
+.go {
+  width: 100%;
+  min-height: 50px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: #d23a66;
+  color: #fff;
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.go:disabled {
+  background: #ddd4cc;
+  color: #5f564f;
+  cursor: default;
+}
+
+.gate button:focus-visible,
+.gate input:focus-visible,
+.gate a:focus-visible {
+  outline: 3px solid #2558c9;
+  outline-offset: 2px;
+}
+
+/* The text has the keyboard from the start, so that the arrow keys scroll it. */
+.scroll:focus {
+  outline: none;
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.error {
+  margin: 0 0 6px;
+  color: #a1121f;
+  font-weight: 600;
+}

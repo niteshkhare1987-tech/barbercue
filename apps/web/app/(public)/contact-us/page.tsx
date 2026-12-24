@@ -106,6 +106,8 @@ export default function ContactUsPage() {
           <h2>Looking for something specific?</h2>
           <div className={styles.cardActions}>
             <Link href="/privacy-policy" className={styles.secondary}>Privacy Policy</Link>
+            <Link href="/legal" className={styles.secondary}>Terms and Policies</Link>
+            <Link href="/grievance" className={styles.secondary}>Complaints</Link>
             <Link href="/account-deletion" className={styles.secondary}>Account Deletion</Link>
             <Link href="/dashboard/register-shop" className={styles.primary}>Register a Shop</Link>
           </div>

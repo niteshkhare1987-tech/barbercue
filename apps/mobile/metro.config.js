@@ -2,6 +2,8 @@
 // lives outside apps/mobile) via the root node_modules symlink. Standard Expo-monorepo pattern.
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
+const { prepare } = require('./site/tools/prepare');
+const { redirect } = require('./site/tools/resolve');
 
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, '../..');
@@ -28,6 +30,9 @@ const WEB_PREVIEW_SHIMS = {
   'expo-notifications': 'lib/preview-shims/expo-notifications.web.js',
   'react-native-nitro-google-signin': 'lib/preview-shims/react-native-nitro-google-signin.web.js',
 };
+// The app shows the website's own pages (./site): their style files and page list are made ready here.
+prepare({ watch: !process.env.CI && process.argv.includes('start') });
+
 const defaultResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform, ...rest) => {
   if (platform === 'web' && WEB_PREVIEW_SHIMS[moduleName]) {
@@ -36,6 +41,9 @@ config.resolver.resolveRequest = (context, moduleName, platform, ...rest) => {
       filePath: path.resolve(projectRoot, WEB_PREVIEW_SHIMS[moduleName]),
     };
   }
+  const site = redirect(context.originModulePath, moduleName);
+  if (site?.file) return { type: 'sourceFile', filePath: site.file };
+  if (site?.name) moduleName = site.name;
   if (defaultResolveRequest) {
     return defaultResolveRequest(context, moduleName, platform, ...rest);
   }

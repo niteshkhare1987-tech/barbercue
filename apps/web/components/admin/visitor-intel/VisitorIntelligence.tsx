@@ -38,6 +38,8 @@ const TAB_CAP: Record<string, ViCapability> = {
   settings: "settings",
 };
 
+const LIVE_REFRESH_MS = 5_000;
+
 interface Ctx {
   me: ViMeDto;
   can: (c: ViCapability) => boolean;
@@ -80,13 +82,21 @@ export function VisitorIntelligence() {
     const join = () => {
       socket.emit("join:visitor-intel", {}, (r: { ok: boolean } | undefined) => setConnected(!!r?.ok));
     };
-    const onUpdate = () => setLiveRevision((r) => r + 1);
+    // At most one refresh every 5 s, however busy the site is: steady figures and no rate-limit errors.
+    let pending: number | null = null;
+    const onUpdate = () => {
+      pending ??= window.setTimeout(() => {
+        pending = null;
+        setLiveRevision((r) => r + 1);
+      }, LIVE_REFRESH_MS);
+    };
     const onDisconnect = () => setConnected(false);
     socket.on("connect", join);
     socket.on("vi.live.updated", onUpdate);
     socket.on("disconnect", onDisconnect);
     if (socket.connected) join();
     return () => {
+      if (pending != null) window.clearTimeout(pending);
       socket.off("connect", join);
       socket.off("vi.live.updated", onUpdate);
       socket.off("disconnect", onDisconnect);
@@ -162,11 +172,21 @@ export function VisitorIntelligence() {
 function FilterBar() {
   const { filters, setFilters } = useViContext();
   const [city, setCity] = useState(filters.city ?? "");
+  // A city picked elsewhere (chart, map) or cleared there must reach this box; otherwise the box's own value
+  // would be written back half a second later and undo the choice.
+  const [syncedCity, setSyncedCity] = useState(filters.city);
+  if (filters.city !== syncedCity) {
+    setSyncedCity(filters.city);
+    setCity(filters.city ?? "");
+  }
   const set = (patch: Partial<ViFilters>) => setFilters({ ...filters, ...patch });
   const quick = ["today", "yesterday", "7d", "30d", "90d"] as const;
   useEffect(() => {
     const t = window.setTimeout(() => {
-      if ((filters.city ?? "") !== city.trim()) setFilters({ ...filters, city: city.trim() || undefined });
+      const next = city.trim() || undefined;
+      if (filters.city === next) return;
+      setSyncedCity(next);
+      setFilters({ ...filters, city: next });
     }, 500);
     return () => window.clearTimeout(t);
   }, [city, filters, setFilters]);

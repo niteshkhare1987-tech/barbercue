@@ -32,6 +32,7 @@ import {
 } from './crm-access.service';
 import { csvCell } from '../owner-ops/revenue-report.service';
 import { logLeadActivity, notifyCrm } from './crm-events';
+import { crmReminderGate } from './crm-reminder-gate';
 
 export const employeeSelect = {
   id: true,
@@ -581,6 +582,7 @@ export class CrmLeadsService {
         await this.notifyAssigned(tx, owner, [lead]);
       return lead;
     });
+    crmReminderGate.arm();
     return toLeadDto(row);
   }
 
@@ -667,6 +669,7 @@ export class CrmLeadsService {
         );
       return updated;
     });
+    crmReminderGate.arm();
     return toLeadDto(row);
   }
 
@@ -779,6 +782,7 @@ export class CrmLeadsService {
           },
         });
       });
+    crmReminderGate.arm();
     return { assigned: movable.length, skipped };
   }
 
@@ -1155,6 +1159,7 @@ export class CrmLeadsService {
         },
       });
     });
+    crmReminderGate.arm();
     return { created, skipped: rows.length - created };
   }
 

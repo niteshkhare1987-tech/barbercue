@@ -67,7 +67,7 @@ not deployed.
 | Mobile app | Not integrated (web only). | Razorpay's React Native SDK or a web checkout hand-off. |
 | Settlement recon | Compares today's settled payments with our records; fee/tax reconciliation reporting and settlement UTR views are not built. | Add a settlement report. |
 | Coupons | Platform-funded only; no budget cap or funding accounting. | Add budgets before large campaigns. |
-| Policies | New pages are minimal and lack required company details. | See POLICY_PAGES.md. |
+| Policies | The pages lack the company's address, phone, CIN/GSTIN and grievance officer. | See POLICY_PAGES.md. |
 | Webhook reachability | Needs a public HTTPS URL; Razorpay disables a webhook after 24 h of failures (docs). | Monitoring + reconciliation already covers missed events. |
 
 ## Dependencies

@@ -23,6 +23,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
 import { ObjectStorageService } from '../storage/object-storage.service';
 import { AppException } from '../common/exceptions/app.exception';
+import { IdleGate } from '../common/idle-gate/idle-gate';
 import {
   VIDEO_GENERATION_PROVIDER,
   VideoGenerationError,
@@ -109,6 +110,7 @@ export class VideoStudioService implements OnModuleDestroy {
   private readonly logger = new Logger(VideoStudioService.name);
   private readonly running = new Set<string>();
   private destroyed = false;
+  private readonly gate = new IdleGate();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -251,6 +253,7 @@ export class VideoStudioService implements OnModuleDestroy {
       });
     });
 
+    this.gate.arm();
     // Run it now, in the background. The HTTP request returns straight away, and the admin page polls.
     setImmediate(() => void this.run(job.id));
     return toDto(job as JobRow);
@@ -357,14 +360,20 @@ export class VideoStudioService implements OnModuleDestroy {
     });
   }
 
+  /** Every minute while a job is queued or running; otherwise no query at all (see IdleGate). */
+  @Interval(60_000)
+  async tick(): Promise<void> {
+    if (!this.provider.configured || this.destroyed) return;
+    await this.gate.run(() => this.sweep());
+  }
+
   /**
    * Recovery after a restart: start queued jobs that nobody is running, and mark RUNNING jobs
    * that have gone quiet as failed. A timed-out job keeps its estimate against the caps,
-   * because Google may have charged for it.
+   * because Google may have charged for it. Returns when to look again: null when no job is left.
    */
-  @Interval(60_000)
-  async sweep(now = new Date()): Promise<void> {
-    if (!this.provider.configured || this.destroyed) return;
+  async sweep(now = new Date()): Promise<Date | null> {
+    if (!this.provider.configured || this.destroyed) return null;
     const stale = new Date(now.getTime() - RUNNING_TIMEOUT_MS);
     const lost = await this.prisma.videoStudioJob.findMany({
       where: { status: 'RUNNING', startedAt: { lt: stale } },
@@ -393,6 +402,10 @@ export class VideoStudioService implements OnModuleDestroy {
       take: videoStudioLimits().maxActiveJobs,
     });
     for (const { id } of queued) void this.run(id);
+    const active = await this.prisma.videoStudioJob.count({
+      where: { status: { in: ['QUEUED', 'RUNNING'] } },
+    });
+    return active ? now : null;
   }
 
   async list(): Promise<VideoStudioJobDto[]> {

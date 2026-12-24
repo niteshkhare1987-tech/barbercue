@@ -146,16 +146,17 @@ export function StyleAdvisorFlow() {
         <p className={styles.hint}>Your browser may use its speech service to transcribe your voice. Review the text before generating.</p>
         {error && <p className={styles.errorBanner} role="alert">{error}</p>}
         <p className={styles.creditsNote} role="status">
-          {!allowance ? "Checking your allowance…" : !allowance.available ? "Gemini previews are currently unavailable."
+          {!allowance ? "Checking your allowance…" : !allowance.available ? allowance.queued ? "Style previews are currently unavailable." : "Gemini previews are currently unavailable."
             : `${allowance.freeLeftToday} of ${allowance.freePerDay} free images left today.`}
         </p>
         <Button type="button" className={styles.generateButton} onClick={() => void make()} disabled={!enough || !file || busy}>
-          {busy ? "Generating with Gemini…" : prompt.trim() ? "Generate my look" : `Surprise me with ${required} looks`}
+          {busy ? (allowance?.queued ? "Sending your photo…" : "Generating with Gemini…") : prompt.trim() ? "Generate my look" : `Surprise me with ${required} looks`}
         </Button>
         {allowance?.available && !enough && (
           <p className={styles.hint}>{allowance.freeLeftToday ? "Choose or describe a hairstyle to make one image." : "Your free looks reset tomorrow."}</p>
         )}
-        <p className={styles.privacyNote}>Gemini uses your photo and hairstyle description to make your preview. FastQue stores a result only when you save it.</p>
+        {allowance && <p className={styles.privacyNote}>{allowance.queued ? "Your photo is sent to FastQue's own computer only to make this look, and is not kept. The finished picture is saved in My Looks."
+          : "Gemini uses your photo and hairstyle description to make your preview. FastQue stores a result only when you save it."}</p>}
       </section>
     </div>
   );

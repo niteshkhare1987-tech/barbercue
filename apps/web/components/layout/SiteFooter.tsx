@@ -153,6 +153,8 @@ export function CompactSiteFooter() {
         <Link href="/contact-us">Contact</Link>
         <Link href="/faq">FAQ</Link>
         <Link href="/privacy-policy">Privacy policy</Link>
+        <Link href="/legal">Terms and policies</Link>
+        <Link href="/grievance">Complaints</Link>
         <CookiePreferencesLink />
         <Link href="/account-deletion">Account deletion</Link>
       </nav>
@@ -222,6 +224,9 @@ export function SiteFooter() {
             <Link href="/faq">FAQ</Link>
             <Link href="/hr-policy">HR Policy</Link>
             <Link href="/privacy-policy">Privacy policy</Link>
+            <Link href="/legal">Terms and policies</Link>
+            <Link href="/business-terms">Terms for shop owners</Link>
+            <Link href="/grievance">Complaints</Link>
             <CookiePreferencesLink />
             <Link href="/account-deletion">Account deletion</Link>
           </div>

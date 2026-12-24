@@ -22,6 +22,7 @@ import {
   toTaskDto,
 } from './crm-activity.service';
 import { employeeSelect, toEmployeeRef } from './crm-leads.service';
+import { crmReminderGate } from './crm-reminder-gate';
 import { salesCoachProvider } from './sales-coach.provider';
 
 const IN_ONBOARDING_OR_LATER = [
@@ -828,7 +829,7 @@ export class CrmAnalyticsService {
 
   /** `id` is a notification id or the literal 'all'. */
   async markRead(a: CrmActor, id: string): Promise<void> {
-    await this.prisma.notification.updateMany({
+    const { count } = await this.prisma.notification.updateMany({
       where: {
         userId: a.userId,
         type: { startsWith: 'crm.' },
@@ -837,5 +838,6 @@ export class CrmAnalyticsService {
       },
       data: { readAt: new Date() },
     });
+    if (count) crmReminderGate.arm(); // what is still overdue is reminded again
   }
 }

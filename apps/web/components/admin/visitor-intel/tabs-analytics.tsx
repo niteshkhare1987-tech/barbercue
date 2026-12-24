@@ -16,7 +16,7 @@ import {
 } from "@barbercue/shared";
 import { AreaChart, BarChart } from "../../owner/charts";
 import { GeoMap, type GeoPoint } from "./GeoMap";
-import { DataTable, Donut, Drawer, Empty, ErrorBox, Funnel, HBars, Info, Kpi, LevelPill, Panel, Skeleton, type Column, type FunnelStageView } from "./parts";
+import { type Column, DataTable, Donut, Drawer, Empty, ErrorBox, Funnel, type FunnelStageView, HBars, Info, Kpi, LevelPill, LoadError, Loading, Panel, Skeleton } from "./parts";
 import { fmtAgo, fmtDateTime, fmtDuration, fmtInr, fmtNum, fmtPaise, fmtPct, fmtTime, useVi, viPath, viSend } from "./vi-api";
 import { useViContext } from "./VisitorIntelligence";
 import { WebVitalsPanel } from "./WebVitalsPanel";
@@ -68,8 +68,8 @@ function DrilldownDrawer({ title, initialDim, onClose }: { title: string; initia
           ))}
         </select>
       </div>
-      {res.error && <ErrorBox message={res.error} onRetry={res.reload} />}
-      {res.loading && !res.data ? <Skeleton height={300} /> : <DataTable rows={res.data?.rows ?? []} columns={breakdownColumns(label)} exportName={`fastque-drilldown-${dim}`} />}
+      <LoadError res={res} />
+      {!res.data ? <Loading res={res} height={300} /> : <DataTable rows={res.data?.rows ?? []} columns={breakdownColumns(label)} exportName={`fastque-drilldown-${dim}`} />}
     </Drawer>
   );
 }
@@ -91,8 +91,7 @@ export function OverviewTab() {
   const [drill, setDrill] = useState<{ title: string; dim: string } | null>(null);
   const [metric, setMetric] = useState<(typeof SERIES_METRICS)[number][0]>("visitors");
   const d = res.data;
-  if (res.error) return <ErrorBox message={res.error} onRetry={res.reload} />;
-  if (!d) return <Skeleton height={110} count={4} />;
+  if (!d) return res.error ? <LoadError res={res} /> : <Skeleton height={110} count={4} />;
   const k = d.kpis;
   const open = (title: string, dim = "channel") => () => setDrill({ title, dim });
   const money = (v: number | null) => fmtPaise(v);
@@ -100,6 +99,7 @@ export function OverviewTab() {
   const sec = (v: number | null) => fmtDuration(v);
   return (
     <>
+      <LoadError res={res} />
       {d.dataNote && <div className={s.banner}>{d.dataNote}</div>}
       <div className={s.kpiSection}>
         <h2>Visitors</h2>
@@ -180,9 +180,9 @@ function TimelineDrawer({ sessionId, onClose }: { sessionId: string; onClose: ()
   const d = res.data;
   return (
     <Drawer title={d ? `${d.visitorLabel} · session timeline` : "Session timeline"} onClose={onClose}>
-      {res.error && <ErrorBox message={res.error} />}
+      <LoadError res={res} />
       {!d ? (
-        <Skeleton height={300} />
+        <Loading res={res} height={300} />
       ) : (
         <>
           <p className={s.muted}>
@@ -275,9 +275,9 @@ export function LiveTab() {
         <span className={s.filterSpacer} />
         <span className={s.muted}>{d ? `Updated ${fmtTime(d.generatedAt)}` : ""}</span>
       </div>
-      {res.error && <ErrorBox message={res.error} onRetry={res.reload} />}
+      <LoadError res={res} />
       {!d ? (
-        <Skeleton height={80} count={5} />
+        <Loading res={res} height={80} count={5} />
       ) : (
         <div className={s.grid3}>
           <div className={s.span2}>
@@ -378,9 +378,9 @@ function VisitorDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const ch = (c: string | null) => (c ? (VI_CHANNEL_LABELS[c as ViChannel] ?? c) : "—");
   return (
     <Drawer title={d?.label ?? "Visitor"} onClose={onClose}>
-      {res.error && <ErrorBox message={res.error} />}
+      <LoadError res={res} />
       {!d ? (
-        <Skeleton height={400} />
+        <Loading res={res} height={400} />
       ) : (
         <div className={s.stack}>
           <div className={s.kpiGrid}>
@@ -486,9 +486,9 @@ export function HistoryTab() {
           <option value="revenue">Highest value</option>
         </select>
       </form>
-      {res.error && <ErrorBox message={res.error} onRetry={res.reload} />}
+      <LoadError res={res} />
       {!d ? (
-        <Skeleton height={300} />
+        <Loading res={res} height={300} />
       ) : (
         <DataTable
           searchable={false}
@@ -676,9 +676,9 @@ export function GeoTab() {
         ))}
       </div>
       {toast && <div className={s.banner}>{toast}</div>}
-      {res.error && <ErrorBox message={res.error} onRetry={res.reload} />}
+      <LoadError res={res} />
       {!res.data ? (
-        <Skeleton height={400} />
+        <Loading res={res} height={400} />
       ) : (
         <>
           {level === "city" && (
@@ -740,12 +740,12 @@ export function SearchTab() {
   const { query } = useViContext();
   const res = useVi<SearchDto>(viPath(`${VI_PATHS.search}?${query()}`), query());
   const d = res.data;
-  if (res.error) return <ErrorBox message={res.error} onRetry={res.reload} />;
-  if (!d) return <Skeleton height={120} count={4} />;
+  if (!d) return res.error ? <LoadError res={res} /> : <Skeleton height={120} count={4} />;
   const months = [...new Set(d.seasonal.map((r) => r.month))];
   const cats = [...new Set(d.seasonal.map((r) => r.category))].slice(0, 12);
   return (
     <>
+      <LoadError res={res} />
       <div className={s.kpiGrid} style={{ marginBottom: 14 }}>
         <Kpi label="Searches" value={d.totals.searches} />
         <Kpi label="Zero-result" value={d.totals.zeroResultPct} format={fmtPct} help={`${d.totals.zeroResult} searches found nothing`} />
@@ -902,10 +902,10 @@ export function FunnelView({ funnel, split }: { funnel: string; split: string })
   const { query } = useViContext();
   const res = useVi<FunnelDto>(viPath(`${VI_PATHS.funnels}?${query({ funnel, split: split || undefined })}`), `${query()}|${funnel}|${split}`);
   const d = res.data;
-  if (res.error) return <ErrorBox message={res.error} onRetry={res.reload} />;
-  if (!d) return <Skeleton height={300} />;
+  if (!d) return res.error ? <LoadError res={res} /> : <Skeleton height={300} />;
   return (
     <>
+      <LoadError res={res} />
       <div className={s.grid3}>
         <Panel title={d.label} className={s.span2} help="Sequential: a required step counts only if every earlier required step happened. Optional (striped) steps never block. Outcome steps count only when verified by the server." actions={<span className={s.muted}>Overall {fmtPct(d.overallPct)} · {fmtPaise(d.revenuePaise)}</span>}>
           {d.stages[0]?.sessions ? <Funnel stages={d.stages} /> : <Empty title="No sessions for this journey yet">Journeys for modules that are not live yet stay empty until they send events.</Empty>}
@@ -984,10 +984,10 @@ export function SourcesTab() {
   const res = useVi<SourcesDto>(viPath(`${VI_PATHS.sources}?${query()}`), query());
   const d = res.data;
   const [view, setView] = useState<"sources" | "mediums" | "campaigns" | "referrers" | "landingPages">("sources");
-  if (res.error) return <ErrorBox message={res.error} onRetry={res.reload} />;
-  if (!d) return <Skeleton height={200} count={3} />;
+  if (!d) return res.error ? <LoadError res={res} /> : <Skeleton height={200} count={3} />;
   return (
     <>
+      <LoadError res={res} />
       <div className={s.grid2}>
         <Panel title="Last-touch channel" help="The source of each visit.">
           <Donut ariaLabel="Visits by last-touch channel" parts={d.lastTouch.map((r) => ({ key: r.key, label: r.label, value: r.sessions }))} />
@@ -1053,11 +1053,11 @@ export function ConversionsTab() {
     for (const t of d?.trend ?? []) m.set(t.date, (m.get(t.date) ?? 0) + t.count);
     return [...m].map(([date, value]) => ({ label: date.slice(5), value }));
   }, [d]);
-  if (res.error) return <ErrorBox message={res.error} onRetry={res.reload} />;
-  if (!d) return <Skeleton height={200} count={3} />;
+  if (!d) return res.error ? <LoadError res={res} /> : <Skeleton height={200} count={3} />;
   const ch = (c: string | null) => (c ? (VI_CHANNEL_LABELS[c as ViChannel] ?? c) : "—");
   return (
     <>
+      <LoadError res={res} />
       <div className={s.kpiGrid} style={{ marginBottom: 14 }}>
         {d.byType.length ? d.byType.map((t) => <Kpi key={t.type} label={t.type.replace(/_/g, " ").toLowerCase()} value={t.count} />) : <Kpi label="Conversions" value={0} />}
         <Kpi label="Verified value" value={d.byType.reduce((a, t) => a + t.valuePaise, 0)} format={(v) => fmtPaise(v)} help={d.note} />

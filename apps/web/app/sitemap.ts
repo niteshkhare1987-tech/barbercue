@@ -81,6 +81,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/faq`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/hr-policy`, changeFrequency: "monthly", priority: 0.4 },
     { url: `${SITE_URL}/privacy-policy`, changeFrequency: "yearly", priority: 0.3 },
+    ...["legal", "terms", "business-terms", "cancellation-refund-policy", "shipping-policy", "content-policy", "how-salons-are-ranked", "grievance"].map(
+      (page) => ({ url: `${SITE_URL}/${page}`, changeFrequency: "yearly" as const, priority: 0.3 }),
+    ),
     { url: `${SITE_URL}/account-deletion`, changeFrequency: "yearly", priority: 0.3 },
   ];
 

@@ -18,13 +18,17 @@ Only company facts found in this repository were used. Nothing was invented.
 |---|---|---|
 | Privacy Policy | `/privacy-policy` | Existing, live. With `NEXT_PUBLIC_PAY_ENABLED=true` it describes Razorpay processing and what FastQue does/doesn't store; with the flag off the original wording ("FastQue is not a payment gateway…") is unchanged. |
 | Contact Us | `/contact-us` | Existing, live. Email only. |
-| Terms of Use | `/terms` | **New**, behind `NEXT_PUBLIC_POLICY_PAGES_ENABLED` (404 until on), `noindex`. |
-| Cancellation & Refund Policy | `/cancellation-refund-policy` | **New**, same gating. Describes behaviour the code implements (automatic refunds for paid-but-unfulfilled and duplicates; approval workflow; refunds to original method; Razorpay normal refund timing per docs). |
-| Shipping & Delivery Policy | `/shipping-policy` | **New**, same gating. Pickup for salon marketplace, delivery with checkout-shown estimates for FastQue direct sales. |
+| All terms and policies | `/legal` | Live, no flag. Index of every page below. |
+| Terms for customers | `/terms` | Live, no flag. Customers accept them once (`TermsGate`). |
+| Terms for shop owners | `/business-terms` | Live, no flag. Owners accept them once before the dashboard opens. |
+| Reviews and content, ranking, complaints | `/content-policy`, `/how-salons-are-ranked`, `/grievance` | Live, no flag. |
+| Cancellation & Refund Policy | `/cancellation-refund-policy` | Live, no flag. Describes behaviour the code implements (automatic refunds for paid-but-unfulfilled and duplicates; approval workflow; refunds to original method; Razorpay normal refund timing per docs). |
+| Shipping & Delivery Policy | `/shipping-policy` | Live, no flag. Pickup for salon marketplace, delivery with checkout-shown estimates for FastQue direct sales. |
 
-The existing footer links were not changed; add links to the new pages when they are switched on.
+The texts live in `packages/shared/src/legal` (English and Hindi side by side; website and app read the same
+files). Raise `LEGAL_VERSION` when the meaning of the owner or customer terms changes: everybody is asked again.
 
-## Missing — must be supplied by the business before publishing
+## Missing — must be supplied by the business (`COMPANY_DETAILS` in `packages/shared/src/legal/meta.ts`)
 
 - Registered office address (Razorpay and Indian e-commerce rules commonly expect it on the website).
 - CIN and GSTIN (if they are to be shown).

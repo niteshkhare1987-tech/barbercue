@@ -45,6 +45,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { FinanceModule } from './finance/finance.module';
 import { CompanyDocumentsModule } from './company-documents/company-documents.module';
 import { ProblemReportsModule } from './problem-reports/problem-reports.module';
+import { LegalModule } from './legal/legal.module';
 import { ShopModule } from './shop/shop.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { GrowthModule } from './growth/growth.module';
@@ -97,6 +98,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     FinanceModule,
     CompanyDocumentsModule,
     ProblemReportsModule,
+    LegalModule,
     ShopModule,
     // FastQue Direct Commerce (off unless FASTQUE_DIRECT_COMMERCE_ENABLED=true).
     CommerceModule,

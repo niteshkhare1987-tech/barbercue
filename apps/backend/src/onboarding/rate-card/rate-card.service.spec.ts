@@ -348,6 +348,36 @@ describe('RateCardService: queueing and the background run', () => {
     expect(s.imports.rows[0]).toMatchObject({ status: 'SUCCEEDED', attempts: 1 });
   });
 
+  it('the timer reads a waiting menu when it is due and makes no query before or after', async () => {
+    const start = Date.UTC(2100, 0, 1);
+    jest.useFakeTimers({ now: start });
+    try {
+      const s = setup(reader([new RateCardReadError('The menu reader is offline.', true, true), RATE_CARD]));
+      const queries = jest.spyOn(s.db.rateCardImport, 'findMany');
+      const run = async (from: number, to: number) => {
+        const asked: number[] = [];
+        for (let m = from; m <= to; m += 2) {
+          jest.setSystemTime(start + m * 60_000);
+          queries.mockClear();
+          await s.service.tick();
+          if (queries.mock.calls.length) asked.push(m);
+        }
+        return asked;
+      };
+      await run(0, 10);
+      expect(await run(12, 30)).toEqual([]);
+
+      // Offline now: looked at once after the upload, then only when the next try is due (6 minutes).
+      jest.setSystemTime(start + 30.5 * 60_000);
+      await enqueueAndRun(s);
+      expect(s.imports.rows[0].status).toBe('QUEUED');
+      expect(await run(32, 60)).toEqual([32, 38]);
+      expect(s.imports.rows[0].status).toBe('SUCCEEDED');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('FastQue\'s own model starts on upload and reads one photo at a time', async () => {
     const paid = setup();
     await paid.service.enqueueOnUpload(paid.app.id);

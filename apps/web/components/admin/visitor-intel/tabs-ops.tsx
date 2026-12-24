@@ -22,7 +22,7 @@ import {
   type ViTrackingSettings,
 } from "@barbercue/shared";
 import { AreaChart, BarChart } from "../../owner/charts";
-import { DataTable, Drawer, Empty, ErrorBox, HBars, Kpi, LevelPill, Panel, Skeleton } from "./parts";
+import { DataTable, Drawer, Empty, ErrorBox, HBars, Kpi, LevelPill, LoadError, Loading, Panel, Skeleton } from "./parts";
 import { fmtAgo, fmtDateTime, fmtInr, fmtNum, fmtPct, useVi, viDownload, viPath, viSend } from "./vi-api";
 import { useViContext } from "./VisitorIntelligence";
 import s from "./vi.module.css";
@@ -120,7 +120,7 @@ function CampaignDrawer({ campaign, onClose, onChanged }: { campaign: Campaign; 
         <Kpi label="ROI" value={st.roiPct} format={fmtPct} />
       </div>
       <Panel title="Daily visits">
-        {detail.data?.series.length ? <AreaChart points={detail.data.series.map((p) => ({ label: p.date.slice(5), value: p.sessions }))} formatValue={fmtNum} ariaLabel="Campaign visits per day" height={180} /> : <Skeleton height={180} />}
+        {detail.data?.series.length ? <AreaChart points={detail.data.series.map((p) => ({ label: p.date.slice(5), value: p.sessions }))} formatValue={fmtNum} ariaLabel="Campaign visits per day" height={180} /> : detail.data ? <Empty title="No visits in this period" /> : <Loading res={detail} height={180} />}
       </Panel>
       <Panel title="Linked Finance expenses" subtitle="Spend is never entered here: link expenses already recorded in Finance → Expenses.">
         {detail.data?.expenses.length ? (
@@ -234,8 +234,8 @@ function Segments() {
   };
   return (
     <Panel title="Audience segments" subtitle={res.data?.note} help="First-party only. Reachable = marketing consent, not opted out, not suppressed. Frequency cap applies when activated.">
-      {res.error && <ErrorBox message={res.error} />}
-      {!res.data ? <Skeleton height={200} /> : (
+      <LoadError res={res} />
+      {!res.data ? <Loading res={res} height={200} /> : (
         <DataTable rows={res.data.segments} columns={[
           { key: "n", label: "Segment", value: (r) => r.name, render: (r) => (<span title={r.description ?? ""}>{r.name} {r.isSystem && <span className={s.pill}>system</span>}</span>) },
           { key: "t", label: "Members", value: (r) => r.total, num: true },
@@ -276,8 +276,8 @@ function AudienceDrawer({ seg, onClose }: { seg: Segment; onClose: () => void })
       <select className={s.select} value={channel} onChange={(e) => setChannel(e.target.value)} aria-label="Channel">
         {["WHATSAPP", "EMAIL", "SMS", "PUSH", "GOOGLE_ADS", "META_ADS"].map((c) => <option key={c}>{c}</option>)}
       </select>
-      {res.error && <ErrorBox message={res.error} />}
-      {!res.data ? <Skeleton height={200} /> : (
+      <LoadError res={res} />
+      {!res.data ? <Loading res={res} height={200} /> : (
         <DataTable rows={res.data.rows} exportName={`fastque-audience-${channel.toLowerCase()}`} columns={[
           { key: "v", label: "Visitor", value: (r) => r.visitor },
           { key: "c", label: "City", value: (r) => r.city ?? "—" },
@@ -299,8 +299,8 @@ export function MarketingTab() {
   return (
     <>
       {can("manageCampaigns") && <NewCampaign onCreated={res.reload} />}
-      {res.error && <ErrorBox message={res.error} onRetry={res.reload} />}
-      {!d ? <Skeleton height={300} /> : (
+      <LoadError res={res} />
+      {!d ? <Loading res={res} height={300} /> : (
         <>
           <Panel title="Campaigns" subtitle={d.note} help="Tick up to 4 campaigns to compare them.">
             <DataTable rows={d.items} exportName="fastque-campaigns" onRowClick={(r) => setOpen(r)} columns={[
@@ -505,8 +505,8 @@ function AlertsFeed() {
   };
   return (
     <Panel title={`Alerts${res.data ? ` (${res.data.open} open)` : ""}`} subtitle="Checked every 15 minutes. Thresholds, recipients and channels are in Tracking Settings.">
-      {res.error && <ErrorBox message={res.error} />}
-      {!res.data ? <Skeleton height={120} /> : res.data.items.length ? (
+      <LoadError res={res} />
+      {!res.data ? <Loading res={res} height={120} /> : res.data.items.length ? (
         <div className={s.stack}>
           {res.data.items.map((a) => (
             <div key={a.id} className={s.row} style={{ opacity: a.acknowledgedAt ? 0.55 : 1 }}>
@@ -561,9 +561,9 @@ export function AiTab() {
             {["MARKETING", "SALES", "OPERATIONS", "PRODUCT", "SEO", "LEADERSHIP"].map((d) => <option key={d}>{d}</option>)}
           </select>
         </div>
-        {res.error && <ErrorBox message={res.error} />}
+        <LoadError res={res} />
         {summary && <div className={s.banner}><strong>{summary.title}:</strong> {summary.summary}</div>}
-        {!res.data ? <Skeleton height={140} count={2} /> : res.data.items.filter((i) => i.kind !== "WEEKLY_SUMMARY").length ? (
+        {!res.data ? <Loading res={res} height={140} count={2} /> : res.data.items.filter((i) => i.kind !== "WEEKLY_SUMMARY").length ? (
           <div className={s.cards}>{res.data.items.filter((i) => i.kind !== "WEEKLY_SUMMARY").map((i) => <InsightCard key={i.id} i={i} onChanged={res.reload} />)}</div>
         ) : (
           <Empty title="No recommendations here">The agent runs daily at 07:00 IST and needs enough tracked traffic to say anything with confidence.</Empty>
@@ -634,7 +634,7 @@ export function ReportsTab() {
             <label className={s.field}>Format<select className={s.select} value={sched.format} onChange={(e) => setSched({ ...sched, format: e.target.value })}>{VI_REPORT_FORMATS.map((f) => <option key={f}>{f}</option>)}</select></label>
             <label className={s.field}>Frequency<select className={s.select} value={sched.frequency} onChange={(e) => setSched({ ...sched, frequency: e.target.value })}>{["DAILY", "WEEKLY", "MONTHLY"].map((f) => <option key={f}>{f}</option>)}</select></label>
             <label className={s.field}>Recipient user ids (comma-separated)<input className={s.input} value={sched.recipients} onChange={(e) => setSched({ ...sched, recipients: e.target.value })} list="vi-staff" /></label>
-            <datalist id="vi-staff">{(staff.data ?? []).map((c) => <option key={c.userId} value={c.userId}>{c.email ?? c.role}</option>)}</datalist>
+            <datalist id="vi-staff">{(staff.data ?? []).map((c) => <option key={`${c.userId}-${c.role}`} value={c.userId}>{c.email ?? c.role}</option>)}</datalist>
             <button type="button" className={`${s.btn} ${s.btnPrimary}`} disabled={!sched.recipients.trim()} onClick={() => void schedule()}>Schedule {type}</button>
           </div>
         )}
@@ -678,11 +678,11 @@ function TrackingSettings() {
       setMsg(errMsg(e));
     }
   };
-  if (res.error) return <ErrorBox message={res.error} />;
-  if (!res.data || !cur) return <Skeleton height={300} />;
+  if (!res.data || !cur) return res.error ? <LoadError res={res} /> : <Skeleton height={300} />;
   const { env, health, demo: demoState } = res.data;
   return (
     <>
+      <LoadError res={res} />
       {demoState.demoVisitors > 0 && <div className={s.banner}>⚠ {fmtNum(demoState.demoVisitors)} DEMO visitors are loaded (development only). Every dashboard includes them until you remove them below.</div>}
       {msg && <div className={s.banner}>{msg}</div>}
       <Panel title="Tracking" subtitle="Changes apply to the website within 30 seconds.">
@@ -753,8 +753,7 @@ function Integrations() {
     setMsg((m) => ({ ...m, [provider]: r.message }));
     res.reload();
   };
-  if (res.error) return <ErrorBox message={res.error} />;
-  if (!res.data) return <Skeleton height={200} />;
+  if (!res.data) return res.error ? <LoadError res={res} /> : <Skeleton height={200} />;
   return (
     <Panel title="Integrations" subtitle="All off by default. Core first-party analytics never depends on them.">
       {!res.data.globallyEnabled && <div className={s.banner}>Outbound integrations are switched off on the server (VI_INTEGRATIONS_ENABLED is not &quot;true&quot;). You can save credentials; nothing is sent until it is switched on.</div>}
@@ -802,8 +801,9 @@ function AlertRules() {
   };
   return (
     <Panel title="Alert rules" subtitle="In-app always; email when configured; WhatsApp only once an approved sender exists." actions={can("manageAlerts") ? <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => void evaluate()}>Check now</button> : undefined}>
+      <LoadError res={res} />
       {msg && <div className={s.banner}>{msg}</div>}
-      {!res.data ? <Skeleton height={200} /> : (
+      {!res.data ? <Loading res={res} height={200} /> : (
         <DataTable searchable={false} pageSize={20} rows={res.data} columns={[
           { key: "on", label: "On", value: (r) => (r.enabled ? 1 : 0), render: (r) => <input type="checkbox" aria-label={`Enable ${r.name}`} disabled={!can("manageAlerts")} checked={r.enabled} onChange={(e) => void update(r, { enabled: e.target.checked })} /> },
           { key: "n", label: "Alert", value: (r) => r.kindLabel },

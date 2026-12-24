@@ -68,6 +68,8 @@ jobs:
         with:
           node-version: '22'
           cache: npm
+      - name: Neon CU guard tests
+        run: node --test scripts/ops/neon-cu-guard/*.test.mjs
       - name: Install locked dependencies
         run: npm ci
       - name: Build shared DTOs

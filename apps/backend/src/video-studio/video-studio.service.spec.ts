@@ -401,6 +401,45 @@ describe('VideoStudioService', () => {
     expect(chargeableUsd(rows[0] as never)).toBe(0.7);
   });
 
+  it('the timer watches an open job every minute and makes no query afterwards', async () => {
+    const start = Date.UTC(2100, 0, 1);
+    jest.useFakeTimers({ now: start });
+    try {
+      const { service, prisma, rows } = build();
+      const jobs = prisma.videoStudioJob as unknown as Record<
+        string,
+        jest.Mock
+      >;
+      const queries = () =>
+        jobs.findMany.mock.calls.length + jobs.count.mock.calls.length;
+      /** The minutes in which the timer asked the database something. */
+      const run = async (from: number, to: number) => {
+        const asked: number[] = [];
+        for (let m = from; m <= to; m++) {
+          jest.setSystemTime(start + m * 60_000);
+          const before = queries();
+          await service.tick();
+          if (queries() > before) asked.push(m);
+        }
+        return asked;
+      };
+      await run(0, 10);
+      expect(await run(11, 30)).toEqual([]);
+
+      await service.create('u1', input());
+      // A restart loses the run: the job stays RUNNING until the timer gives up on it.
+      Object.assign(rows[0], { status: 'RUNNING', startedAt: new Date() });
+      const watched = await run(31, 120);
+      expect(rows[0].status).toBe('FAILED');
+      const minutes = (rows[0].finishedAt.getTime() - start) / 60_000 - 30;
+      expect(watched).toEqual(
+        Array.from({ length: minutes }, (_, i) => 31 + i),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('publish copies a finished video to public storage once', async () => {
     const { service } = build();
     const job = await service.create('u1', input());

@@ -1,19 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Alert, Image, Linking, Modal, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
-import * as Speech from 'expo-speech';
-import { Language, QUEUE_ENTRIES_PATH, SPEECH_LOCALE, voiceAnnouncementsFor, type QueueEntryDetailDto, type UiStrings, readsHindi } from '@barbercue/shared';
-import { apiFetch, ApiError } from '../lib/api';
-import { useAuth } from '../lib/auth-context';
+import { Alert, Image, Linking, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { type QueueEntryDetailDto, type UiStrings, readsHindi } from '@barbercue/shared';
 import { useLanguage } from '../lib/language-context';
-import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../lib/realtime';
+import { useQueueTicket } from '../lib/use-queue-ticket';
 import { fastQue, font, fontSize, premiumShadow, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens, useThemeTokens } from '../lib/theme-mode';
 import { QueueFeedbackCard } from './queue/QueueFeedbackCard';
 import { ChatWithSalonButton } from './connect/ChatWithSalonButton';
 import { queueShareWhatsAppText, whatsappLink, whatsappNumber } from '../lib/whatsapp';
 import { hiText } from '../lib/hi-text';
-
-const ACTIVE_STATUSES = new Set(['WAITING', 'CALLED', 'IN_SERVICE']);
 
 function statusLabel(t: UiStrings, entry: QueueEntryDetailDto): string {
   if (entry.status === 'CALLED') return t.calledMessage;
@@ -25,10 +19,8 @@ function statusLabel(t: UiStrings, entry: QueueEntryDetailDto): string {
 /**
  * Live queue-token status for the current customer — used after both a walk-in join and an
  * appointment check-in. Fully controlled by the parent (`entry` is the current source of truth);
- * subscribes to `salon:{salonId}` for `queue.updated`/`queue.entry.called` and re-fetches
- * `GET queue-entries/mine/active` on either, matching API.md's ids-only realtime payload
- * convention, handing the result back via `onEntryChange` instead of holding its own copy —
- * same design as apps/web's QueueStatusPanel.
+ * everything it does (live updates, the arrival answer, cancelling) lives in lib/use-queue-ticket.ts,
+ * shared with the app's own live turn screen (time/LiveTurn.tsx).
  */
 export function QueueStatusPanel({
   entry,
@@ -41,74 +33,10 @@ export function QueueStatusPanel({
 }) {
   const styles = useThemedStyles(makeStyles);
   const { fastQue, resolved } = useThemeTokens();
-  const { user } = useAuth();
   const { t, language } = useLanguage();
-  const [turnAlert, setTurnAlert] = useState(false);
-  const [shopPhone, setShopPhone] = useState<string | null>(null);
-  const [responding, setResponding] = useState(false);
-  const [arrivalError, setArrivalError] = useState<string | null>(null);
-  const guestHeaders = guestAccessToken ? { 'X-Queue-Guest-Token': guestAccessToken } : undefined;
   const guestMode = Boolean(guestAccessToken);
-  const statusPath = guestMode
-    ? `${QUEUE_ENTRIES_PATH}/${entry.id}/guest-status`
-    : `${QUEUE_ENTRIES_PATH}/mine/active`;
-  const arrivalOpen = Boolean(
-    entry.arrivalPromptSentAt && !entry.arrivedAt &&
-    entry.customerArrivalResponse == null && entry.status === 'WAITING'
-  );
-  async function replyArrival(arrived: boolean) {
-    if (responding) return;
-    setResponding(true); setArrivalError(null);
-    try {
-      const next = await apiFetch<QueueEntryDetailDto>(
-        `${QUEUE_ENTRIES_PATH}/${entry.id}/${guestMode ? 'guest-arrival-response' : 'arrival-response'}`,
-        { method: 'POST', headers: guestHeaders, body: JSON.stringify({ arrived }) },
-      );
-      onEntryChange(next);
-    } catch (err) {
-      setArrivalError(err instanceof ApiError ? err.message : 'Could not send your arrival response.');
-    } finally {
-      setResponding(false);
-    }
-  }
-  const [cancelling, setCancelling] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  const canCancel = entry.bookingId === null && (entry.status === 'WAITING' || entry.status === 'CALLED');
-
-  useEffect(() => {
-    if (!ACTIVE_STATUSES.has(entry.status)) {
-      setShopPhone(null);
-      return;
-    }
-    let cancelled = false;
-    apiFetch<{ shopPhone: string | null }>(
-      `${QUEUE_ENTRIES_PATH}/${entry.id}/${guestMode ? 'guest-shop-contact' : 'shop-contact'}`,
-      { headers: guestHeaders },
-    )
-      .then((result) => { if (!cancelled) setShopPhone(result.shopPhone); })
-      .catch(() => { if (!cancelled) setShopPhone(null); });
-    return () => { cancelled = true; };
-  }, [entry.id, entry.status, guestAccessToken]);
-
-  async function cancelQueue(): Promise<void> {
-    if (!canCancel || cancelling) return;
-    setCancelling(true);
-    setCancelError(null);
-    try {
-      await apiFetch(`${QUEUE_ENTRIES_PATH}/${entry.id}/${guestMode ? 'guest-cancel' : 'cancel'}`, {
-        method: 'POST', headers: guestHeaders,
-      });
-      onEntryChange(null);
-    } catch (error) {
-      setCancelError(error instanceof ApiError ? error.message : t.couldNotCancelLiveQueue);
-      // Shop action may have started the service concurrently: refresh instead of hiding it.
-      void apiFetch<QueueEntryDetailDto | null>(statusPath, { headers: guestHeaders })
-        .then(onEntryChange)
-        .catch(() => undefined);
-    } finally {
-      setCancelling(false);
-    }
-  }
+  const { turnAlert, dismissTurnAlert, shopPhone, arrivalOpen, replyArrival, responding, arrivalError, canCancel, cancel, cancelling, cancelError } =
+    useQueueTicket({ entry, onEntryChange, guestAccessToken });
 
   function confirmCancel(): void {
     if (!canCancel || cancelling) return;
@@ -117,63 +45,10 @@ export function QueueStatusPanel({
       t.cancelLiveQueueConfirmMessage,
       [
         { text: t.keepMyPlaceAction, style: 'cancel' },
-        { text: t.confirmCancelLiveQueueAction, style: 'destructive', onPress: () => void cancelQueue() },
+        { text: t.confirmCancelLiveQueueAction, style: 'destructive', onPress: () => void cancel() },
       ],
     );
   }
-
-  useEffect(() => {
-    if (!ACTIVE_STATUSES.has(entry.status)) return undefined;
-    const salonId = entry.salonId;
-    const socket = getRealtimeSocket();
-    joinSalonRoom(salonId);
-
-    let cancelled = false;
-    function refetch() {
-      apiFetch<QueueEntryDetailDto | null>(statusPath, { headers: guestHeaders })
-        .then((next) => {
-          if (!cancelled) onEntryChange(next);
-        })
-        .catch(() => {
-          /* transient — the next event will retry */
-        });
-    }
-    function onQueueUpdated(payload: { salonId: string }) {
-      if (payload.salonId === salonId) refetch();
-    }
-    function onEntryCalled(payload: { salonId: string; queueEntryId: string }) {
-      if (payload.salonId === salonId) refetch();
-    }
-    // The backend only emits this on a genuine turn-approaching crossing or a large wait swing
-    // (see queue.service.ts's recomputeEtas) — every receipt is real news, no client dedup needed.
-    function onWaitAlert(payload: { salonId: string; queueEntryId: string }) {
-      if (payload.salonId !== salonId || payload.queueEntryId !== entry.id) return;
-      setTurnAlert(true);
-      Vibration.vibrate([0, 200, 100, 200]);
-      const announcements = voiceAnnouncementsFor(user?.preferredLanguage);
-      Speech.speak(
-        entry.turnApproaching ? announcements.turnApproaching() : announcements.waitTimeChanged(),
-        { language: SPEECH_LOCALE[user?.preferredLanguage ?? Language.EN] },
-      );
-      refetch();
-    }
-
-    socket.on('queue.updated', onQueueUpdated);
-    socket.on('queue.entry.called', onEntryCalled);
-    socket.on('queue.entry.wait_alert', onWaitAlert);
-    // Phase 15 (Low-Network / Resilience Mode): resync once a dropped connection is restored — a
-    // missed queue.entry.called while offline should never leave a customer's screen stale.
-    const unsubscribeReconnect = onReconnect(refetch);
-    const guestPoll = guestAccessToken ? setInterval(refetch, 15_000) : null;
-    return () => {
-      cancelled = true;
-      socket.off('queue.updated', onQueueUpdated);
-      socket.off('queue.entry.called', onEntryCalled);
-      socket.off('queue.entry.wait_alert', onWaitAlert);
-      unsubscribeReconnect();
-      if (guestPoll) clearInterval(guestPoll);
-    };
-  }, [entry.salonId, entry.status, entry.id, entry.turnApproaching, onEntryChange, user?.preferredLanguage, guestAccessToken]);
 
   return (
     <View style={styles.card}>
@@ -195,7 +70,7 @@ export function QueueStatusPanel({
         </View>
       </Modal>
       {turnAlert && (
-        <Pressable style={styles.turnAlertBanner} onPress={() => setTurnAlert(false)}>
+        <Pressable style={styles.turnAlertBanner} onPress={dismissTurnAlert}>
           <Text style={styles.turnAlertText}>
             {entry.turnApproaching ? t.turnAlmostHereToast : t.waitChangedToast}
           </Text>

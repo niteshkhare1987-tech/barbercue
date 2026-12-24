@@ -8,6 +8,7 @@ import { newIdempotencyKey } from "../../lib/idempotency";
 import { Button } from "../ui/Button";
 import { BrandLockup } from "../ui/BrandLockup";
 import { QueueStatusPanel } from "./QueueStatusPanel";
+import { AgreeLine } from "../legal/AgreeLine";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
 import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
@@ -175,6 +176,7 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
             </Button>
             <p className={styles.reassure}>The shop will use the number you provide to contact you.
               It is not verified as account ownership.</p>
+            <AgreeLine document="CUSTOMER_TERMS" />
           </>
         )}
       </div>

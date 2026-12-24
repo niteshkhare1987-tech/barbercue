@@ -77,9 +77,3 @@ export const MAP_TILE_ATTRIBUTION =
 export function payLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_PAY_ENABLED): boolean {
   return env === "true";
 }
-
-/** Public policy pages written for payment-gateway activation (terms, cancellation & refunds,
- *  shipping). OFF until the business has reviewed the text and supplied the missing company details. */
-export function policyPagesEnabled(env: string | undefined = process.env.NEXT_PUBLIC_POLICY_PAGES_ENABLED): boolean {
-  return env === "true";
-}

@@ -93,7 +93,11 @@
   color: var(--bc-muted);
 }
 
-.article p + p {
+.article p + p,
+.article p + ul,
+.article ul + p,
+.article p + h3,
+.article p + .stack {
   margin-top: 14px;
 }
 
@@ -126,6 +130,7 @@
   background: color-mix(in srgb, var(--bc-brand-orange) 9%, var(--tv-bg-ffffff, #fff));
 }
 
+.article button,
 .article a:not(.contents a) {
   color: var(--bc-brand-coral);
   font-weight: 600;

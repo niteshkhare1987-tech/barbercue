@@ -22,6 +22,7 @@ import {
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
+import { crmReminderGate } from '../crm/crm-reminder-gate';
 
 const LIST_LIMIT = 200;
 const DASHBOARD_LIMIT = 8;
@@ -336,6 +337,7 @@ export class EmployeeService {
       },
     });
 
+    crmReminderGate.arm(); // a reopened lead may have a follow-up that is already due
     // Keep the profile lookup materially used: it protects ownership before the write.
     void profile;
     return this.leadDto(row);
@@ -515,6 +517,7 @@ export class EmployeeService {
       return created;
     });
 
+    crmReminderGate.arm();
     return this.visitDto(row);
   }
 

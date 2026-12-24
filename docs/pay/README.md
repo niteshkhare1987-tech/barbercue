@@ -25,7 +25,6 @@ default.
 | API | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | — | Server-side only. A key id starting `rzp_live_` is refused. |
 | API | `PAY_SIMULATOR_SECRET`, `PAY_SIMULATOR_WEBHOOK_SECRET` | — | Simulator only, 16+ characters. |
 | Web | `NEXT_PUBLIC_PAY_ENABLED` | off | Shows Account → Payments, "Pay advance online" on bookings, the owner Online payments panel, Admin → Finance → Online Payments, and the payment wording in the privacy policy. |
-| Web | `NEXT_PUBLIC_POLICY_PAGES_ENABLED` | off | `/terms`, `/cancellation-refund-policy`, `/shipping-policy` (404 until on; `noindex`). |
 | Salon | `salon_payment_policies.gatewayEnabled` | false | Per-salon opt-in (owner toggle). Only then does a PARTIAL/FULL prepayment policy hold bookings for online payment through FastQue Pay. |
 
 With every switch off, nothing changes for existing users: bookings, queue, marketplace, home
@@ -133,7 +132,7 @@ mismatches are stored per run.
    For Razorpay test mode instead: `PAY_PROVIDER=razorpay RAZORPAY_MODE=test RAZORPAY_KEY_ID=… RAZORPAY_KEY_SECRET=… RAZORPAY_WEBHOOK_SECRET=…`
    and point a Razorpay test-mode webhook at a public HTTPS URL that forwards to `/api/v1/pay/webhooks/razorpay`
    (Razorpay cannot reach localhost; some tunnel domains are blocked by Razorpay).
-3. Web env: `NEXT_PUBLIC_PAY_ENABLED=true` (and `NEXT_PUBLIC_POLICY_PAGES_ENABLED=true` to view the policy pages).
+3. Web env: `NEXT_PUBLIC_PAY_ENABLED=true`.
 4. Demo data: `apps/backend/prisma/seed-pay-demo.ts` (refuses anything but a local `*_qa` database;
    writes browser sessions to a file outside the repo, never a password).
 

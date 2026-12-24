@@ -8,6 +8,7 @@ import {
   type SubscriptionState,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { IdleGate } from '../common/idle-gate/idle-gate';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { isSubscriptionLocked } from '../common/salon-access/subscription-lock';
 import { payPurposeEnabled } from '../pay/pay-config';
@@ -15,6 +16,12 @@ import { payPurposeEnabled } from '../pay/pay-config';
 const DAY_MS = 86_400_000;
 const PACK_DAYS = 30;
 const MONTHLY_PLAN = { name: 'FastQue Monthly', priceMonthly: 499 };
+
+/**
+ * Armed when a shop goes live. A live shop that gets its first service later starts its trial at
+ * the next safety check, or as soon as its owner opens the subscription page.
+ */
+export const trialGate = new IdleGate();
 
 @Injectable()
 export class SalonSubscriptionService {
@@ -42,7 +49,10 @@ export class SalonSubscriptionService {
 
   @Cron(CronExpression.EVERY_HOUR)
   async sweepTrials(): Promise<void> {
-    await this.startDueTrials();
+    await trialGate.run(async () => {
+      await this.startDueTrials();
+      return null;
+    });
   }
 
   async get(userId: string, salonId: string): Promise<SalonSubscriptionDto> {

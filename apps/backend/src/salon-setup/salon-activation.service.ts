@@ -22,6 +22,7 @@ import { endOfBusinessDay, isQueueClosedToday } from '../common/queue-closure';
 import { resolveSalonTimeZone } from '../common/timezone/timezone';
 import { PrismaService } from '../prisma/prisma.service';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
+import { trialGate } from './salon-subscription.service';
 
 const INTAKE_SELECT = {
   queuePaused: true,
@@ -111,6 +112,7 @@ export class SalonActivationService {
               : {}),
           },
     });
+    trialGate.arm();
     return {
       id: updated.id,
       status: updated.status,
@@ -343,6 +345,7 @@ export class SalonActivationService {
               },
             },
           });
+          trialGate.arm();
           return { id: updated.id, status: updated.status };
         },
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
@@ -437,6 +440,7 @@ export class SalonActivationService {
               shopPhotoRequirementGrandfathered: true,
             },
           });
+          trialGate.arm();
           return {
             id: updated.id,
             status: updated.status,

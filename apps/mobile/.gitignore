@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# made from the website before bundling (site/tools/prepare.js)
+/site/generated/

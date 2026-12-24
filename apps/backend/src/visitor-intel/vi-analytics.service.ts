@@ -306,9 +306,17 @@ export class ViAnalyticsService {
    * by network type. Values are ms (CLS x1000).
    */
   async webVitals(days: number) {
-    const since = new Date(Date.now() - Math.min(Math.max(days, 1), 90) * 86_400_000);
+    const since = new Date(
+      Date.now() - Math.min(Math.max(days, 1), 90) * 86_400_000,
+    );
     const metrics = await this.prisma.$queryRaw<
-      Array<{ metric: string; samples: number; p75: number | null; good: number; poor: number }>
+      Array<{
+        metric: string;
+        samples: number;
+        p75: number | null;
+        good: number;
+        poor: number;
+      }>
     >`
       SELECT e.metadata->>'metric' AS metric, COUNT(*)::int AS samples,
              percentile_cont(0.75) WITHIN GROUP (ORDER BY (e.metadata->>'value')::float) AS p75,
@@ -317,19 +325,24 @@ export class ViAnalyticsService {
       FROM vi_events e
       WHERE e.type = 'web_vital' AND e."occurredAt" >= ${since}
       GROUP BY 1 ORDER BY 1`;
-    const pages = await this.prisma.$queryRaw<Array<{ path: string; samples: number; p75: number }>>`
+    const pages = await this.prisma.$queryRaw<
+      Array<{ path: string; samples: number; p75: number }>
+    >`
       SELECT e.path, COUNT(*)::int AS samples,
              percentile_cont(0.75) WITHIN GROUP (ORDER BY (e.metadata->>'value')::float) AS p75
       FROM vi_events e
       WHERE e.type = 'web_vital' AND e.metadata->>'metric' = 'LCP' AND e."occurredAt" >= ${since}
       GROUP BY 1 HAVING COUNT(*) >= 3 ORDER BY 3 DESC LIMIT 10`;
-    const networks = await this.prisma.$queryRaw<Array<{ connection: string; samples: number; p75: number }>>`
+    const networks = await this.prisma.$queryRaw<
+      Array<{ connection: string; samples: number; p75: number }>
+    >`
       SELECT COALESCE(e.metadata->>'connection', 'unknown') AS connection, COUNT(*)::int AS samples,
              percentile_cont(0.75) WITHIN GROUP (ORDER BY (e.metadata->>'value')::float) AS p75
       FROM vi_events e
       WHERE e.type = 'web_vital' AND e.metadata->>'metric' = 'LCP' AND e."occurredAt" >= ${since}
       GROUP BY 1 ORDER BY 2 DESC`;
-    const round = (v: number | null) => (v === null ? null : Math.round(Number(v)));
+    const round = (v: number | null) =>
+      v === null ? null : Math.round(Number(v));
     return {
       days,
       metrics: metrics.map((m) => ({ ...m, p75: round(m.p75) })),
@@ -842,11 +855,12 @@ export class ViAnalyticsService {
       total: num(countRow?.n),
       page,
       pageSize,
-      items: rows.map((r) => ({
+      // engagedMs is a bigint column: it must not be spread into the response (JSON cannot carry a BigInt).
+      items: rows.map(({ engagedMs, ...r }) => ({
         ...r,
         label: viVisitorLabel(r.guestNumber),
         revenuePaise: num(r.revenuePaise),
-        engagedSeconds: Math.round(num(r.engagedMs) / 1000),
+        engagedSeconds: Math.round(num(engagedMs) / 1000),
         registered: !!r.userId,
         contact: r.userId ? (contacts.get(r.userId) ?? null) : null,
         userId: actor.capabilities.has('pii') ? r.userId : null,

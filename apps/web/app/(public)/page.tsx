@@ -106,7 +106,7 @@ export default async function HomePage() {
           <div className={css.heroCopy}>
             <p className={css.kicker}>Good looks. Less waiting.</p>
             <h1 id="hero-title">Your Style. Your Time.<br />Your <span>FastQue.</span></h1>
-            <p className={css.lead}>Discover salons, spas and beauty services near you.<br />Book your appointment or join a live queue.</p>
+            <p className={css.lead}>Discover salons, spas and beauty services near you. <br />Book your appointment or join a live queue.</p>
             <MarketplaceSearch cities={cities ?? []} services={categories} />
             {offers.length > 0 && (
               <section className={css.homeOffers} aria-labelledby="home-offers-title">

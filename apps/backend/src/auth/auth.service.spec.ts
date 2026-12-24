@@ -62,6 +62,7 @@ describe('AuthService', () => {
     queueEntry: { updateMany: jest.Mock };
     review: { deleteMany: jest.Mock };
     userProfile: { findUnique: jest.Mock; deleteMany: jest.Mock };
+    legalAcceptance: { updateMany: jest.Mock };
     queueFeedback: { updateMany: jest.Mock };
     auditLog: { updateMany: jest.Mock; create: jest.Mock };
     accountDeletionRequest: {
@@ -148,6 +149,7 @@ describe('AuthService', () => {
       queueEntry: { updateMany: jest.fn() },
       review: { deleteMany: jest.fn() },
       userProfile: { findUnique: jest.fn(), deleteMany: jest.fn() },
+      legalAcceptance: { updateMany: jest.fn() },
       queueFeedback: { updateMany: jest.fn() },
       auditLog: { updateMany: jest.fn(), create: jest.fn() },
       accountDeletionRequest: {

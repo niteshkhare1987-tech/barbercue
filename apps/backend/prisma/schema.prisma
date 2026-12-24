@@ -644,6 +644,7 @@ model User {
   roles                         UserRole[]
   authIdentities                AuthIdentity[]
   accountDeletionRequest AccountDeletionRequest?
+  legalAcceptances              LegalAcceptance[]
   profile                       UserProfile?
   refreshTokens                 RefreshToken[]
   passwordResetTokens           PasswordResetToken[]
@@ -10885,4 +10886,24 @@ model TalentInvoicePayment {
 
   @@index([invoiceId])
   @@map("talent_invoice_payments")
+}
+
+/// Which version of the terms a person accepted, when and from where. The first acceptance is kept.
+/// Deleting a customer account clears ip and userAgent.
+model LegalAcceptance {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document    String   @db.VarChar(40)
+  version     String   @db.VarChar(20)
+  /// SHA-256 of the wording that was shown (English and Hindi).
+  contentHash String   @db.Char(64)
+  language    Language
+  channel     String   @db.VarChar(10)
+  ip          String?  @db.VarChar(64)
+  userAgent   String?  @db.VarChar(300)
+  acceptedAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, document, version])
+  @@map("legal_acceptances")
 }

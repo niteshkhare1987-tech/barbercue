@@ -72,7 +72,7 @@ export function CrmShell({ title, eyebrow = "FastQue / Employee workspace", sub,
       <div className={s.frame}>
         <aside className={`${s.side} ${open ? s.sideOpen : ""}`} aria-label="CRM navigation">
           <Link href="/employee" className={s.brand} onClick={() => setOpen(false)}>
-            <strong>
+            <strong translate="no">
               ◆ Fast<em>Que</em>
             </strong>
             <span>FIELD OPERATIONS</span>

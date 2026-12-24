@@ -47,6 +47,7 @@ describe('classifyService', () => {
     ['Pre Bridal Package', 'Makeup & Occasion', 'packages', 'Other packages'],
     ['Saree Draping', 'Makeup & Occasion', 'makeup', 'Other makeup & bridal'],
     ['Stomach', 'Waxing', 'waxing', 'Other waxing & threading'],
+    ['Nanoplasty', 'Chemical Work', 'hair', 'Treatments'],
     ['हेयरकट', '', 'hair', 'Other hair'],
   ])('%s (%s) is %s / %s', (name, category, parent, subcategory) => {
     expect(classifyService({ name, category })).toEqual({ parent, subcategory });

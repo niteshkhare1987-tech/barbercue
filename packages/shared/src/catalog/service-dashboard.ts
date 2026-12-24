@@ -45,7 +45,7 @@ const PARENT_RULES: ReadonlyArray<{ parent: ServiceParentId; test: RegExp }> = [
   { parent: 'makeup', test: /\b(make ?up|bridal|bride|groom|saree|draping|mehe?ndi design)\b/ },
   {
     parent: 'hair',
-    test: /\b(hair|haircutting|cutting|fade|buzz|crew cut|scalp|dandruff|keratin|smooth?ening|smoothing|rebonding|straighten\w*|balayage|ombre|highlights?|lowlights?|global colou?r|root touch|henna|blow ?dry|shampoo|conditioning|fringe|bangs|curls?|curling|perming|botox)\b/,
+    test: /\b(hair|haircutting|cutting|fade|buzz|crew cut|scalp|dandruff|keratin|smooth?ening|smoothing|rebonding|straighten\w*|balayage|ombre|highlights?|lowlights?|global colou?r|root touch|henna|blow ?dry|shampoo|conditioning|fringe|bangs|curls?|curling|perming|botox|nano ?plast\w*)\b/,
   },
   {
     parent: 'skin',
@@ -83,7 +83,7 @@ const SUBCATEGORY_RULES: Readonly<
 > = {
   hair: [
     { label: 'Hair Spa & Care', test: /\b(spa|shampoo|wash|conditioning)\b/ },
-    { label: 'Treatments', test: /\b(keratin|smooth\w*|rebonding|straighten\w*|botox|dandruff|scalp|hair ?fall|treatments?|perming)\b/ },
+    { label: 'Treatments', test: /\b(keratin|smooth\w*|rebonding|straighten\w*|botox|nano ?plast\w*|dandruff|scalp|hair ?fall|treatments?|perming)\b/ },
     { label: 'Hair Colour', test: /\b(colou?rs?|colou?ring|highlights?|lowlights?|balayage|ombre|root touch|henna|mehe?ndi|dye)\b/ },
     { label: 'Haircut', test: /\b(cuts?|haircuts?|cutting|haircutting|trim|fade|buzz|crew|fringe|bangs|shave)\b/ },
     { label: 'Styling', test: /\b(styl\w*|blow ?dry|iron\w*|curl\w*|hairdos?|setting)\b/ },

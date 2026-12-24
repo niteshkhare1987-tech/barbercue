@@ -7,7 +7,7 @@
 // any failure after -> restore the previous variables and redeploy; every outcome is reported.
 import { spawn } from "node:child_process";
 import {
-  AUTO_PROJECT_PREFIX, COUNT_ALL_SQL, MAX_PROJECTS, autoProjectName, cleanupPlan, decide, describeDbUrl, istDay, newDatabaseName, pickStandby, prismaUrl, quiesceSessions, usageOf, usageRow,
+  AUTO_PROJECT_PREFIX, COUNT_ALL_SQL, MAX_PROJECTS, autoProjectName, cleanupPlan, decide, describeDbUrl, istDay, newDatabaseName, pickStandby, prismaUrl, quiesceSessions, reportedToday, trackingIssue, usageOf, usageRow,
 } from "./lib.mjs";
 
 const NEON = "https://console.neon.tech/api/v2";
@@ -327,38 +327,31 @@ async function gh(method, path, body) {
   if (!r.ok) throw new Error(`GitHub ${method} ${path} -> ${r.status}`);
   return r.status === 204 ? {} : r.json();
 }
-async function trackingIssue() {
-  const repo = need("GITHUB_REPOSITORY");
-  const found = await gh("GET", `/repos/${repo}/issues?state=open&labels=neon-cu-guard&per_page=5`);
-  if (found.length) return found[0].number;
-  const owner = repo.split("/")[0];
-  const created = await gh("POST", `/repos/${repo}/issues`, {
-    title: "Neon CU guard - daily usage and automatic database switches",
-    body: "Automated report from `.github/workflows/neon-cu-guard.yml`. Daily Neon compute usage, warnings, and every automatic switch (or refusal) are posted here.",
-    labels: ["neon-cu-guard"], assignees: [owner],
-  });
-  return created.number;
-}
+let issue; // the same one for every message of this run
 async function post(text, { mention = false } = {}) {
   const repo = process.env.GITHUB_REPOSITORY;
   const body = (mention ? `@${repo.split("/")[0]} ` : "") + text + `\n\n<sub>${process.env.GITHUB_RUN_ID ? `run: ${process.env.GITHUB_SERVER_URL}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}` : "runner: Railway cron"} · mode ${MODE}</sub>`;
   log("REPORT:\n" + text);
   if (!process.env.GITHUB_TOKEN || !repo) return;
   try {
-    const n = await trackingIssue();
-    await gh("POST", `/repos/${repo}/issues/${n}/comments`, { body });
+    issue ??= await trackingIssue(gh, repo, log);
+    await gh("POST", `/repos/${repo}/issues/${issue}/comments`, { body });
   } catch (e) {
     log("could not post to GitHub:", e.message);
     process.exitCode = 1;
   }
 }
-async function reportedToday() {
+/** Reporting must never stop a switch: when GitHub cannot be read, skip the daily report in this run. */
+async function dailyReportDue() {
   const repo = process.env.GITHUB_REPOSITORY;
-  if (!process.env.GITHUB_TOKEN || !repo) return false;
-  const n = await trackingIssue();
-  const comments = await gh("GET", `/repos/${repo}/issues/${n}/comments?per_page=30&sort=created&direction=desc`);
-  const today = istDay(NOW);
-  return comments.some((c) => istDay(new Date(c.created_at)) === today && /Daily Neon usage/.test(c.body || ""));
+  if (!process.env.GITHUB_TOKEN || !repo) return true;
+  try {
+    return !(await reportedToday(gh, repo, NOW));
+  } catch (e) {
+    log("could not read the reports on GitHub:", e.message);
+    process.exitCode = 1;
+    return false;
+  }
 }
 
 // ------------------------------------------------------------------ modes
@@ -566,7 +559,7 @@ async function main() {
   const s = await status();
   const d = decide({ active: s.active, other: s.other, now: NOW, autoswitch: AUTOSWITCH });
   log("decision", JSON.stringify(d));
-  const daily = MODE === "report" || !(await reportedToday());
+  const daily = MODE === "report" || (await dailyReportDue());
   if (d.action === "switch") return switchOver(s, d);
   if (daily || d.action === "blocked" || (d.action === "wait-window" && daily)) {
     const icon = { ok: "🟢", warn: "🟡", "wait-window": "🟠", blocked: "🔴" }[d.action];

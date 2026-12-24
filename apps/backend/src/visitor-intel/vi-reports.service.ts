@@ -6,6 +6,7 @@ import {
   type ViReportFormat,
   type ViReportType,
 } from '@barbercue/shared';
+import { IdleGate } from '../common/idle-gate/idle-gate';
 import { PrismaService } from '../prisma/prisma.service';
 import { toXlsx } from '../commerce/commerce-ops.service';
 import type { ViActor } from './vi-access.service';
@@ -36,6 +37,7 @@ const REPORT_CAPS: Record<ViReportType, string> = {
 @Injectable()
 export class ViReportsService {
   private readonly logger = new Logger(ViReportsService.name);
+  private readonly gate = new IdleGate();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -272,13 +274,15 @@ export class ViReportsService {
     },
     userId: string,
   ) {
-    return this.prisma.viReportSchedule.create({
+    const row = await this.prisma.viReportSchedule.create({
       data: {
         ...input,
         nextRunAt: nextRun(input.frequency, new Date()),
         createdByUserId: userId,
       },
     });
+    this.gate.arm(row.nextRunAt);
+    return row;
   }
 
   async deleteSchedule(id: string) {
@@ -288,7 +292,21 @@ export class ViReportsService {
     return { ok: true };
   }
 
+  /** Sends due reports on the hour, and makes no query until the next one is due (see IdleGate). */
   @Cron('0 * * * *')
+  async tick(): Promise<void> {
+    if (!ViConfigService.envEnabled()) return;
+    await this.gate.run(async () => {
+      await this.runDue();
+      const next = await this.prisma.viReportSchedule.findFirst({
+        where: { enabled: true },
+        orderBy: { nextRunAt: 'asc' },
+        select: { nextRunAt: true },
+      });
+      return next?.nextRunAt ?? null;
+    });
+  }
+
   async runDue(now = new Date()): Promise<number> {
     if (!ViConfigService.envEnabled()) return 0;
     const due = await this.prisma.viReportSchedule.findMany({
