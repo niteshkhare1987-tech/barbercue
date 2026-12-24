@@ -75,6 +75,23 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
   );
 }
 
+interface LoadState {
+  data: unknown;
+  error: string | null;
+  reload: () => void;
+}
+
+/** The error of a request: blocking when there is nothing to show, a quiet note when older figures are still on screen. */
+export function LoadError({ res }: { res: LoadState }) {
+  if (!res.error) return null;
+  return <ErrorBox message={res.data == null ? res.error : `Could not refresh (${res.error}). Showing the last loaded figures.`} onRetry={res.reload} />;
+}
+
+/** Placeholder while the first load runs. Never drawn after a failure, when nothing is loading behind it. */
+export function Loading({ res, height, count }: { res: LoadState; height?: number; count?: number }) {
+  return res.error ? null : <Skeleton height={height} count={count} />;
+}
+
 export function Skeleton({ height = 120, count = 1 }: { height?: number; count?: number }) {
   return (
     <div className={s.stack} aria-busy="true" aria-label="Loading">

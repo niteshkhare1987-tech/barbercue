@@ -45,7 +45,7 @@ export function WebVitalsPanel() {
       </p>
       {res.error && <p role="alert">{res.error}</p>}
       {!d ? (
-        <p aria-busy="true">Loading…</p>
+        !res.error && <p aria-busy="true">Loading…</p>
       ) : d.metrics.length === 0 ? (
         <p>No speed samples yet. They arrive as visitors browse the site.</p>
       ) : (
