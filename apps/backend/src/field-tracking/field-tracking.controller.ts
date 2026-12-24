@@ -113,7 +113,7 @@ export class FieldTrackingController {
     @UploadedFile() photo: Express.Multer.File | undefined,
     @Body(new ZodValidationPipe(fieldVisitMetaSchema)) meta: FieldVisitMeta,
   ) {
-    const { profile, enrollment } = await this.sessions.enrolled(user.id);
+    const { profile, enrollment } = await this.sessions.agreed(user.id);
     return this.visits.capture(
       { id: profile.id, userId: user.id, hours: enrollment.hours },
       meta,

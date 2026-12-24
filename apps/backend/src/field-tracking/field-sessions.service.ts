@@ -96,6 +96,21 @@ export class FieldSessionsService {
     return { profile, enrollment: profile.fieldEnrollment };
   }
 
+  /**
+   * Switched on, and has agreed to a notice. An earlier version is enough here: a visit photographed
+   * offline just before the text changed must not be lost.
+   */
+  async agreed(userId: string) {
+    const found = await this.enrolled(userId);
+    if (!found.enrollment.noticeVersion)
+      throw new AppException(
+        FieldErrorCode.NOTICE_REQUIRED,
+        'Read and accept the location notice first.',
+        HttpStatus.CONFLICT,
+      );
+    return found;
+  }
+
   async me(userId: string, now = new Date()): Promise<FieldMeDto> {
     const profile = await this.employee(userId);
     const s = await this.settings.get();

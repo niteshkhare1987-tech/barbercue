@@ -35,7 +35,7 @@ export function visitorIntelEnabled(env: string | undefined = process.env.NEXT_P
   return env === "true";
 }
 
-/** Field Intelligence (field sales tracking, docs/field-tracking/). Keep OFF until the backend runs with FIELD_TRACKING_ENABLED=true. */
+/** Field Intelligence for admins and Capture Salon Visit for employees (docs/field-tracking/). Keep OFF until the backend runs with FIELD_TRACKING_ENABLED=true. */
 export function fieldTrackingEnabled(env: string | undefined = process.env.NEXT_PUBLIC_FIELD_TRACKING_ENABLED): boolean {
   return env === "true";
 }

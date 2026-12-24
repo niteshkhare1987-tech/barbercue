@@ -27,5 +27,8 @@ Other behaviour to know:
 - **Opened without internet**, the app may show the sign-in page while tracking still runs, with the visible
   notice, until working hours end.
 - **Unsent locations and visits** are deleted from the phone after 72 hours.
-- The capture button exists in the phone app only, not in the employee website.
+- **Employee website:** it can capture visits, but a browser cannot track in the background, so there are no
+  routes, no live position and no interruption alerts. Without internet the photo stays on the open page and
+  is lost if the page is closed. A browser cannot prove that a camera or position is real, so treat a website
+  visit as weaker proof than an app visit.
 - The new employee screens are in English.

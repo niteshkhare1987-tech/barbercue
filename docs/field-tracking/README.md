@@ -18,6 +18,8 @@ Everything is off until switched on (see [SETUP_AND_DEVICE_TESTS.md](SETUP_AND_D
 4. Locations are saved on the phone and uploaded in batches. Without internet they wait, for up to 72 hours.
 5. **Capture Salon Visit** opens the camera (no gallery), adds employee, position, accuracy and time, and
    the server picks the nearest registered salon inside the allowed distance.
+   The same button is on the employee website (`/employee`), so visits can start before the new phone app exists.
+   The website records a location only while its camera page is open: no route, no live position.
 6. Tracking stops at the end of working hours, or at once on sign-out.
 
 ## Parts
@@ -30,6 +32,7 @@ Everything is off until switched on (see [SETUP_AND_DEVICE_TESTS.md](SETUP_AND_D
 | Phone tracking and offline queue | `apps/mobile/lib/field/` |
 | Employee screens | `apps/mobile/components/employee/Field*`, `screens/employee/CaptureVisitScreen.tsx` |
 | Dashboard | `apps/web/components/admin/field-intel/` |
+| Visit capture on the employee website | `apps/web/components/crm/CaptureVisit.tsx` |
 
 Visits are the existing CRM visits (`EmployeeCrmVisit`) with a capture record attached, so leads,
 onboarding and activation figures come from the CRM and are not kept twice.

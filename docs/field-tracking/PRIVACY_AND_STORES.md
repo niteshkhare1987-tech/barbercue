@@ -16,6 +16,8 @@ Deletion runs automatically on the server. Customers and salon owners are never 
 server. Nothing is recorded outside working hours. Photos may show passers-by: ask staff to photograph the
 board, not people.
 
+The website takes a position only while its camera page is open.
+
 The employee sees the full notice before anything is recorded and must agree. If its text changes, raise
 `FIELD_NOTICE_VERSION` in the shared package and everyone is asked again.
 

@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -108,10 +108,13 @@ maybe('Field sales tracking (authenticated, disposable PostgreSQL)', () => {
   /** A different, busy picture every time. */
   const photo = (label = '') => {
     const s = ++seed;
+    // Tiles of pseudo-random colour: stripes would all look alike to the similar-photo check.
+    const shade = (n: number) =>
+      createHash('sha256').update(`${s}:${n}`).digest('hex').slice(0, 6);
     const bars = Array.from(
-      { length: 12 },
+      { length: 48 },
       (_, i) =>
-        `<rect x="${i * 70}" y="0" width="70" height="600" fill="rgb(${(s * 53 + i * 97) % 256},${(s * 131 + i * 61) % 256},${(s * 29 + i * 151) % 256})"/>`,
+        `<rect x="${(i % 8) * 105}" y="${Math.floor(i / 8) * 100}" width="105" height="100" fill="#${shade(i)}"/>`,
     ).join('');
     return sharp(
       Buffer.from(
@@ -306,6 +309,10 @@ maybe('Field sales tracking (authenticated, disposable PostgreSQL)', () => {
       await start('FIELD_TRACKING_NOT_ENROLLED', 403);
       await enroll('ana');
       await start('FIELD_TRACKING_NOTICE_REQUIRED', 409);
+      expect(
+        (await capture('ana', await photo(), min(-1), 0).expect(409)).body.error
+          .code,
+      ).toBe('FIELD_TRACKING_NOTICE_REQUIRED');
       const me = await api('post', 'notice', 'ana').expect(200);
       expect(me.body).toMatchObject({
         enrolled: true,

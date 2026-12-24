@@ -1,0 +1,6 @@
+.narrow { max-width: 760px; }
+.points { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.view { display: block; width: 100%; height: min(58vh, 520px); object-fit: contain; border-radius: 18px; background: #000; }
+.hint { margin: 12px 0; text-align: center; color: var(--c-muted); font-size: 0.9rem; }
+.buttons { display: flex; gap: 10px; }
+.buttons > button { flex: 1; min-height: 48px; }

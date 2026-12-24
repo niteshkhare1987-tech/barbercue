@@ -12,6 +12,7 @@ app build was available.
 | 30 to 60 s moving, 2 to 5 min still | Logic verified; real timing and battery use not verified on a phone |
 | Saved without internet, sent later, no duplicates | Logic and server verified; not verified on a phone |
 | Capture Salon Visit: camera only, automatic details | Logic and server verified; real camera not verified on a phone |
+| Capture Salon Visit on the employee website | Verified in a browser with a stand-in camera and position; not verified on a phone's browser |
 | Nearest registered salon, 20 to 500 m limit (default 75 m) | Verified |
 | Always-visible tracking indicator | Not verified on a phone |
 | Live map, statuses, alerts, route playback, visits with photos | Verified in a browser, desktop and phone width |
@@ -32,9 +33,10 @@ app build was available.
 - Confirming working hours, retention and whether sales managers may see routes
 - A map tile provider for everyday use
 
-## Tests run
+## Tests run (after merging the main project up to #684)
 
-Backend 2,885 passed (9 skipped); field tracking against a real PostgreSQL 37 passed; CRM and employee
-database tests 27 passed (3 skipped); mobile 732 passed; shared 955 passed; website 1,808 passed, 5 failed.
-The 5 failures are all in `ArrivalAlertOverlay.test.jsx`: its fake speech engine has no `getVoices`, which
+Backend 2,923 passed (42 skipped); field tracking against a real PostgreSQL 37 passed; CRM and employee
+database tests 27 passed (3 skipped); shared 957 passed; the full migration chain passes. Mobile 762 passed and
+1 timed out in the busy full run (offers screen, not part of this work); it passes on its own. Website 1,830
+passed, 5 failed: all in `ArrivalAlertOverlay.test.jsx`, whose fake speech engine has no `getVoices`, which
 `lib/voice-preference.ts` calls. This work changes neither file. The production website build succeeds.

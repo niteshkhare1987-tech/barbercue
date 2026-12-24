@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Backend | `FIELD_TRACKING_ENABLED=true` | Turns the API on. Off: every route answers 404 and phones stop |
 | Backend | `FIELD_TRACKING_OCR_ENABLED=true` | Reads shop names; needs about 200 MB spare memory while reading |
-| Web build | `NEXT_PUBLIC_FIELD_TRACKING_ENABLED=true` | Shows Field Intelligence |
+| Web build | `NEXT_PUBLIC_FIELD_TRACKING_ENABLED=true` | Shows Field Intelligence, and Capture Salon Visit on the employee website |
 | Web build | `NEXT_PUBLIC_MAP_TILE_URL` | Map tile provider for real use |
 | Mobile build | `FASTQUE_FIELD_TRACKING_BUILD=true` | Adds the native permissions |
 | Mobile build | `EXPO_PUBLIC_FIELD_TRACKING_ENABLED=true` | Shows the employee screens |
@@ -23,6 +23,13 @@ eas build --platform ios --profile field-tracking-ios
 The first gives an APK to install directly; the second goes to TestFlight. Neither has been built yet, and
 builds may cost money. Point them at a server that already has the feature on; check which server the EAS
 "preview" and "production" environments use first.
+
+## Web first
+
+Steps 1 to 4 below are enough to use visit capture from the phone's browser, with no app build. Test it once on
+an Android phone (Chrome) and an iPhone (Safari): sign in at `/employee`, tap Capture Salon Visit, agree, allow
+camera and location, take a photo at a registered salon, submit, and check it under Field Intelligence > Salon
+visits. Routes, live positions and automatic tracking start only with the new app.
 
 ## Order
 
