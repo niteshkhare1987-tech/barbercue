@@ -310,3 +310,20 @@ it("shows Log out at the top right and logs out of this device", async () => {
   });
   expect(logout).toHaveBeenCalledTimes(1);
 });
+
+it("does not list or load signed-in devices for an owner, and still does for staff", async () => {
+  const show = async (role: Role) => {
+    (apiFetch as jest.Mock).mockClear();
+    (useAuth as jest.Mock).mockReturnValue({ user: { id: "u", roles: [role] }, logout: jest.fn() });
+    let tree: any;
+    await act(async () => {
+      tree = TestRenderer.create(createElement(DashboardAccountScreen));
+    });
+    const texts = tree.root.findAllByType(Text).map((node: any) => node.props.children);
+    const loaded = (apiFetch as jest.Mock).mock.calls.some(([path]) => path === "auth/sessions");
+    await act(async () => tree.unmount());
+    return { listed: texts.includes("Signed-in devices"), loaded };
+  };
+  expect(await show(Role.SALON_OWNER)).toEqual({ listed: false, loaded: false });
+  expect(await show(Role.SALON_STAFF)).toEqual({ listed: true, loaded: true });
+});

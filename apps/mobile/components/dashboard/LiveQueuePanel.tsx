@@ -27,7 +27,7 @@ import { CreateInvoiceButton } from '../owner/InvoiceTools';
 import { openOwnerInvoice } from '../../lib/owner-invoice-link';
 import { ServiceUsageSheet } from '../owner/ServiceUsageSheet';
 import type { CompleteServiceInput, ServiceSessionBillDto, UiStrings } from '@barbercue/shared';
-import { ChairModeRow, type ChairOccupancy } from './ChairModeRow';
+import { ChairStatusCard } from './ChairStatusCard';
 import { AddOnServicesRow, visitServiceLabel } from './AddOnServicesRow';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
 import { hiDateLocale, hiText } from '../../lib/hi-text';
@@ -396,7 +396,6 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
   const [autoBusy, setAutoBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [chairBusyId, setChairBusyId] = useState<string | null>(null);
   const [arrivalSnoozes, setArrivalSnoozes] = useState<Record<string, number>>({});
   const [arrivalClock, setArrivalClock] = useState(Date.now());
   const [arrivalBusy, setArrivalBusy] = useState(false);
@@ -459,33 +458,6 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
     };
   }, [salonId, load]);
 
-  async function updateLocalChair(chair: ChairOptionDto, occupy: boolean) {
-    setChairBusyId(chair.id);
-    setError(null);
-    try {
-      const action = occupy ? DASHBOARD_PATHS.occupyLocal : DASHBOARD_PATHS.freeLocal;
-      await apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.chairOccupancy}/${chair.id}/${action}`, { method: 'POST' });
-      await load(true);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.couldNotCompleteAction);
-    } finally {
-      setChairBusyId(null);
-    }
-  }
-
-  async function freeAllLocalChairs() {
-    setChairBusyId('all-local');
-    setError(null);
-    try {
-      await apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.chairOccupancy}/${DASHBOARD_PATHS.freeAllLocal}`, { method: 'POST' });
-      await load();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : t.couldNotCompleteAction);
-    } finally {
-      setChairBusyId(null);
-    }
-  }
-
   if (loading) {
     return (
       <>
@@ -526,16 +498,8 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
     );
   }
 
-  const chairStatus = (
-    <Card style={styles.entryCard}>
-      <View style={styles.entryHeaderRow}><Text style={styles.token}>Chair status</Text>{data.chairs.some((c) => c.occupancy === 'LOCAL') && <Button title={hi ? hiText('सभी ऑनलाइन') : 'All online'} variant="outline" onPress={() => void freeAllLocalChairs()} loading={chairBusyId === 'all-local'} />}</View>
-      {data.chairs.map((chair) => {
-        const occupancy = chair.occupancy ?? 'FREE';
-        return <ChairModeRow key={chair.id} label={chair.label} occupancy={occupancy as ChairOccupancy} tokenNumber={chair.tokenNumber} busy={chairBusyId === chair.id} hi={hi}
-          onGoOffline={() => void updateLocalChair(chair, true)} onGoOnline={() => void updateLocalChair(chair, false)} />;
-      })}
-    </Card>
-  );
+  // Owners have this card in Shop settings; staff have no settings page, so it stays here for them.
+  const chairStatus = ownerTools ? null : <ChairStatusCard salonId={salonId} chairs={data.chairs} onChanged={() => load(true)} />;
 
   // Website parity (LiveQueueConsole): Completed today / No-show / History views from the server's
   // own sections, an invoice on every completed visit, and the automatic-assignment switch.
@@ -751,8 +715,6 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   actionButton: { flex: 1 },
   fullButton: { marginTop: space[3] },
   assignPanel: { marginTop: space[3] },
-  chairRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[2], borderTopWidth: 1, borderTopColor: color.border },
-  chairText: { flex: 1 },
   autoRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 2, paddingHorizontal: space[3], marginBottom: space[2], borderWidth: 1, borderColor: color.border, borderRadius: 12, backgroundColor: color.surface },
   autoLabel: { flex: 1, fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.ink },
   assignLabel: {

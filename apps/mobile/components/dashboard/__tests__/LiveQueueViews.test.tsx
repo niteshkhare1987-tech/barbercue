@@ -71,6 +71,15 @@ it('lets the owner turn automatic assignment on through the queue settings endpo
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('dashboard/salons/s1/queue/settings', { method: 'PATCH', body: JSON.stringify({ autoAssignEnabled: true }) }));
 });
 
+it('chair status: moved out of the owner queue, still there for staff', async () => {
+  const owner = await render(<LiveQueuePanel salonId="s1" ownerTools />);
+  await screen.findByText('Completed today (2)');
+  expect(screen.queryByText('Chair status')).toBeNull();
+  await owner.unmount();
+  await render(<LiveQueuePanel salonId="s1" />);
+  expect(await screen.findByText('Chair status')).toBeTruthy();
+});
+
 it('never shows owner-only tools (auto-assign, invoices) on the staff screen', async () => {
   await render(<LiveQueuePanel salonId="s1" />);
   await screen.findByText('Completed today (2)');

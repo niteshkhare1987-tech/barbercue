@@ -28,6 +28,10 @@ jest.mock('../../../components/ui', () => {
   };
 });
 
+jest.mock('../../../components/dashboard/ChairStatusCard', () => {
+  const { Text } = require('react-native');
+  return { OwnerChairStatus: ({ salonId }: { salonId: string }) => require('react').createElement(Text, null, `chairs:${salonId}`) };
+});
 jest.mock('../../../components/owner/OwnerVoiceSettingsCard', () => {
   const { Text } = require('react-native');
   return { OwnerVoiceSettingsCard: () => require('react').createElement(Text, null, 'Sound & alerts') };
@@ -55,6 +59,7 @@ describe('OwnerSettingsScreen', () => {
     await render(<OwnerSettingsScreen />);
     await waitFor(() => expect(screen.getByDisplayValue('Synthetic Shop')).toBeTruthy());
     expect(screen.getByText('Sound & alerts')).toBeTruthy();
+    expect(screen.getByText('chairs:salon-one')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith(profilePath);
     expect(fetchMock).toHaveBeenCalledWith(timezonePath);
     expect(screen.getByDisplayValue('Asia/Kolkata')).toBeTruthy();

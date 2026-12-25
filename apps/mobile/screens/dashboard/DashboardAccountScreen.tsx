@@ -50,6 +50,8 @@ export default function DashboardAccountScreen() {
   const [error, setError] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const isCustomerOnly = user?.roles.length === 1 && user.roles[0] === Role.CUSTOMER;
+  // Owner request (25 Dec): owners do not see the list of devices they signed in from. Staff still do.
+  const isOwner = Boolean(user?.roles.includes(Role.SALON_OWNER));
 
   const load = useCallback((isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -65,8 +67,8 @@ export default function DashboardAccountScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void load();
-    }, [load]),
+      if (!isOwner) void load();
+    }, [load, isOwner]),
   );
 
   async function revokeSession(id: string) {
@@ -82,7 +84,7 @@ export default function DashboardAccountScreen() {
   }
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => void load(true)}>
+    <Screen refreshing={refreshing} onRefresh={isOwner ? undefined : () => void load(true)}>
       <TabBackButton />
       <View style={styles.headerRow}>
         <SectionHeader eyebrow={t.tabAccount} title={t.yourAccount} />
@@ -110,27 +112,29 @@ export default function DashboardAccountScreen() {
         </View>
       </Card>
 
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>{t.signedInDevices}</Text>
-        {loading && <ActivityIndicator color={color.muted} style={styles.spinner} />}
-        {!loading &&
-          sessions.map((session) => (
-            <View key={session.id} style={styles.sessionRow}>
-              <View style={styles.sessionInfo}>
-                <Text style={styles.sessionDevice}>
-                  {session.deviceInfo ?? t.unknownDevice} {session.current ? `(${t.thisDevice})` : ''}
-                </Text>
-                <Text style={styles.sessionMeta}>{t.signedInOnPrefix}{new Date(session.createdAt).toLocaleDateString(dateLocaleFor(language))}</Text>
+      {!isOwner && (
+        <Card style={styles.card}>
+          <Text style={styles.cardTitle}>{t.signedInDevices}</Text>
+          {loading && <ActivityIndicator color={color.muted} style={styles.spinner} />}
+          {!loading &&
+            sessions.map((session) => (
+              <View key={session.id} style={styles.sessionRow}>
+                <View style={styles.sessionInfo}>
+                  <Text style={styles.sessionDevice}>
+                    {session.deviceInfo ?? t.unknownDevice} {session.current ? `(${t.thisDevice})` : ''}
+                  </Text>
+                  <Text style={styles.sessionMeta}>{t.signedInOnPrefix}{new Date(session.createdAt).toLocaleDateString(dateLocaleFor(language))}</Text>
+                </View>
+                {!session.current && (
+                  <Pressable onPress={() => void revokeSession(session.id)} disabled={revokingId === session.id}>
+                    <Text style={styles.revokeText}>{revokingId === session.id ? t.signingOut : t.signOut}</Text>
+                  </Pressable>
+                )}
               </View>
-              {!session.current && (
-                <Pressable onPress={() => void revokeSession(session.id)} disabled={revokingId === session.id}>
-                  <Text style={styles.revokeText}>{revokingId === session.id ? t.signingOut : t.signOut}</Text>
-                </Pressable>
-              )}
-            </View>
-          ))}
-        {error && <InlineError message={error} />}
-      </Card>
+            ))}
+          {error && <InlineError message={error} />}
+        </Card>
+      )}
 
       {user && !isCustomerOnly && <AccountDeletionRequestCard />}
 
