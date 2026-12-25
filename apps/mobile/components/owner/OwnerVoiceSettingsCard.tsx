@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import * as Speech from 'expo-speech';
 import {
   OWNER_VOICE_STYLES,
@@ -10,21 +11,72 @@ import {
   type OwnerVoiceStyle,
   type OwnerVoiceTone,
 } from '@barbercue/shared';
+import { useAuth } from '../../lib/auth-context';
 import { useLanguage } from '../../lib/language-context';
 import {
   setMobileOwnerVoiceProfile,
   useMobileOwnerVoiceProfile,
 } from '../../lib/owner-voice-preference';
+import { registerPushDeviceForUser } from '../../lib/push-notifications';
 import { speakBooking } from '../../lib/voice-announce';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../../lib/theme';
 import { Button, Card } from '../ui';
-import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { useSay } from './dashboard/parts';
+import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
 
 function primarySubtag(locale: string | undefined): string {
   return locale?.split(/[-_]/)[0]?.toLowerCase() ?? '';
 }
 
+type PhoneAlerts = 'on' | 'silent' | 'off' | 'ask';
+
+/** What the phone itself allows FastQue to do; null while unknown (and always on web). */
+function usePhoneAlerts(): { state: PhoneAlerts | null; allow: () => Promise<void> } {
+  const { user } = useAuth();
+  const userRef = useRef(user);
+  userRef.current = user;
+  const [state, setState] = useState<PhoneAlerts | null>(null);
+  const last = useRef<PhoneAlerts | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (Platform.OS === 'web') return;
+    try {
+      const permission = await Notifications.getPermissionsAsync();
+      const next: PhoneAlerts = !permission.granted
+        ? permission.status === 'undetermined' && permission.canAskAgain ? 'ask' : 'off'
+        : permission.ios?.allowsSound === false ? 'silent' : 'on';
+      // Just switched on in the phone's settings: register now instead of at the next app start.
+      const wasOff = last.current === 'off' || last.current === 'ask';
+      if (wasOff && permission.granted) void registerPushDeviceForUser(userRef.current);
+      last.current = next;
+      setState(next);
+    } catch {
+      setState(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    // The owner comes back here from the phone's settings.
+    const subscription = AppState.addEventListener('change', (next) => { if (next === 'active') void refresh(); });
+    return () => subscription.remove();
+  }, [refresh]);
+
+  const allow = useCallback(async () => {
+    await registerPushDeviceForUser(userRef.current);
+    last.current = null;
+    await refresh();
+  }, [refresh]);
+
+  return { state, allow };
+}
+
+/** Owner sound settings: spoken announcements on this phone, a test, and the phone's own notification sound. */
 export function OwnerVoiceSettingsCard() {
+  const { color } = useThemeTokens();
+  const { say } = useSay();
+  const phone = usePhoneAlerts();
+  const [showVoice, setShowVoice] = useState(false);
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
   const profile = useMobileOwnerVoiceProfile();
@@ -79,23 +131,73 @@ export function OwnerVoiceSettingsCard() {
       bookingId: 'voice-preview',
       language,
       onHindiVoiceMissing: () =>
-        setWarning('Hindi voice is not installed on this phone. Enable a Hindi TTS voice in Android text-to-speech settings, then try again.'),
+        setWarning(Platform.OS === 'ios'
+          ? say('No Hindi voice was found on this iPhone. Add one in iPhone Settings, Accessibility, under the spoken content voices, then test again.', 'इस iPhone पर हिंदी आवाज़ नहीं मिली। iPhone सेटिंग, Accessibility में हिंदी आवाज़ जोड़ें, फिर टेस्ट करें।')
+          : say('No Hindi voice was found on this phone. Add one in the phone’s text-to-speech settings, then test again.', 'इस फ़ोन पर हिंदी आवाज़ नहीं मिली। फ़ोन की text-to-speech सेटिंग में हिंदी आवाज़ जोड़ें, फिर टेस्ट करें।')),
     });
   }
 
   return (
     <Card style={styles.card}>
-      <Text style={styles.title}>Booking voice & regional announcements</Text>
-      <Text style={styles.note}>
-        Choose announcement language independently from the app language. Voice choices are saved on
-        this phone because installed TTS voices differ from device to device.
-      </Text>
+      <Text style={styles.title}>{say('Sound & alerts', 'आवाज़ और अलर्ट')}</Text>
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <Text style={styles.switchTitle}>{say('Spoken announcements', 'बोलकर सूचना')}</Text>
+          <Text style={styles.switchNote}>
+            {say('Says new queue customers and bookings out loud while FastQue is open on this phone.', 'इस फ़ोन पर FastQue खुला हो तो कतार के नए ग्राहक और बुकिंग बोलकर बताता है।')}
+          </Text>
+        </View>
+        <Switch
+          accessibilityLabel={say('Spoken announcements', 'बोलकर सूचना')}
+          value={profile.enabled}
+          onValueChange={(enabled) => { setWarning(null); void setMobileOwnerVoiceProfile({ ...profile, enabled }); }}
+          trackColor={{ true: color.accent }}
+        />
+      </View>
+      {profile.enabled ? (
+        <>
+          <Button title={say('Test sound', 'आवाज़ टेस्ट करें')} variant="outline" onPress={preview} />
+          {warning ? <Text accessibilityRole="alert" style={styles.warning}>{warning}</Text> : null}
+          <Text style={styles.caption}>
+            {say('Hear nothing? Turn up the volume and turn off silent mode.', 'कुछ सुनाई नहीं दिया? वॉल्यूम बढ़ाएँ और साइलेंट मोड बंद करें।')}
+          </Text>
+        </>
+      ) : null}
 
-      <Text style={styles.label}>Announcement language</Text>
+      {phone.state ? (
+        <View style={styles.phone}>
+          <Text style={styles.switchTitle}>{say('Phone notifications', 'फ़ोन की सूचनाएँ')}</Text>
+          <Text style={phone.state === 'on' ? styles.switchNote : styles.warning}>
+            {phone.state === 'on'
+              ? say('On. FastQue can alert you when the app is closed.', 'चालू हैं। ऐप बंद होने पर भी FastQue आपको बता सकता है।')
+              : phone.state === 'silent'
+                ? say('On, but without sound. Turn on Sounds for FastQue in the phone settings.', 'चालू हैं, पर बिना आवाज़ के। फ़ोन की सेटिंग में FastQue के लिए Sounds चालू करें।')
+                : say('Off. You will not be alerted when the app is closed.', 'बंद हैं। ऐप बंद होने पर आपको सूचना नहीं मिलेगी।')}
+          </Text>
+          {phone.state === 'ask' ? (
+            <Button title={say('Allow notifications', 'सूचनाएँ चालू करें')} variant="outline" onPress={() => void phone.allow()} style={styles.phoneButton} />
+          ) : (
+            <Button title={say('Open phone settings', 'फ़ोन की सेटिंग खोलें')} variant="outline" onPress={() => void Linking.openSettings().catch(() => undefined)} style={styles.phoneButton} />
+          )}
+        </View>
+      ) : null}
+
+      {/* Android speaks in the app language with its best matching voice (see voice-announce.android.ts). */}
+      {profile.enabled && Platform.OS !== 'android' ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: showVoice }} onPress={() => setShowVoice((open) => !open)} style={styles.toggle}>
+          <Text style={styles.toggleText}>
+            {showVoice ? say('Hide voice and language', 'आवाज़ और भाषा छिपाएँ') : say('Change voice and language', 'आवाज़ और भाषा बदलें')}
+          </Text>
+        </Pressable>
+      ) : null}
+      {profile.enabled && showVoice && Platform.OS !== 'android' ? <>
+      <Text style={styles.label}>{say('Announcement language', 'सूचना की भाषा')}</Text>
       <View style={styles.pillRow}>
         {OWNER_VOICE_STYLES.map((style) => (
           <Pressable
             key={style}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: profile.style === style }}
             onPress={() => setStyle(style)}
             style={[styles.pill, profile.style === style && styles.pillActive]}
           >
@@ -106,11 +208,13 @@ export function OwnerVoiceSettingsCard() {
         ))}
       </View>
 
-      <Text style={styles.label}>Voice tone</Text>
+      <Text style={styles.label}>{say('Voice tone', 'आवाज़ का सुर')}</Text>
       <View style={styles.pillRow}>
         {OWNER_VOICE_TONES.map((tone) => (
           <Pressable
             key={tone}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: profile.tone === tone }}
             onPress={() => setTone(tone)}
             style={[styles.pill, profile.tone === tone && styles.pillActive]}
           >
@@ -120,17 +224,12 @@ export function OwnerVoiceSettingsCard() {
           </Pressable>
         ))}
       </View>
-      <Text style={styles.caption}>
-        Female-style and male-style adjust pitch. The actual voice identity comes from the TTS voices
-        installed on this phone, so use Preview before choosing.
-      </Text>
-
-      <Text style={styles.label}>Installed voice</Text>
+      <Text style={styles.label}>{say('Installed voice', 'फ़ोन में मौजूद आवाज़')}</Text>
       <Pressable
         onPress={() => selectVoice(null)}
         style={[styles.voiceRow, profile.voiceIdentifier === null && styles.voiceRowActive]}
       >
-        <Text style={styles.voiceName}>Automatic best match</Text>
+        <Text style={styles.voiceName}>{say('Automatic best match', 'अपने आप सबसे सही')}</Text>
         <Text style={styles.voiceMeta}>{locale}</Text>
       </Pressable>
       {compatibleVoices.map((voice) => (
@@ -145,19 +244,17 @@ export function OwnerVoiceSettingsCard() {
       ))}
       {compatibleVoices.length === 0 && (
         <Text style={styles.warning}>
-          No matching installed voice was found for {locale}. FastQue will use the safest available
-          system behavior; Hindi announcements will not fall back to an English voice.
+          {say(`No voice for ${locale} was found on this phone.`, `इस फ़ोन पर ${locale} की आवाज़ नहीं मिली।`)}
         </Text>
       )}
 
-      {warning && <Text style={styles.warning}>{warning}</Text>}
-      <Button title="Preview selected voice" variant="outline" onPress={preview} style={styles.previewButton} />
+      </> : null}
     </Card>
   );
 }
 
 const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
-  card: { marginBottom: space[4] },
+  card: { marginTop: space[4] },
   title: {
     fontFamily: font.displaySemiBold,
     fontSize: fontSize.lg,
@@ -165,13 +262,14 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
     color: color.ink,
     marginBottom: space[2],
   },
-  note: {
-    fontFamily: font.bodyRegular,
-    fontSize: fontSize.sm,
-    lineHeight: lineHeightFor(fontSize.sm),
-    color: color.muted,
-    marginBottom: space[4],
-  },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginBottom: space[3] },
+  switchText: { flex: 1 },
+  switchTitle: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, lineHeight: lineHeightFor(fontSize.base), color: color.ink },
+  switchNote: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: color.muted, marginTop: 2 },
+  phone: { marginTop: space[3], paddingTop: space[3], borderTopWidth: 1, borderTopColor: color.border },
+  phoneButton: { marginTop: space[3] },
+  toggle: { minHeight: 44, justifyContent: 'center', marginTop: space[2] },
+  toggleText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.accent },
   label: {
     fontFamily: font.bodySemiBold,
     fontSize: fontSize.sm,
@@ -236,5 +334,4 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
     color: color.accent,
     marginTop: space[2],
   },
-  previewButton: { marginTop: space[3] },
 });

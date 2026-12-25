@@ -1,5 +1,6 @@
 import * as Speech from 'expo-speech';
 import { Language, readsHindi, SPEECH_LOCALE, voiceAnnouncementsFor } from '@barbercue/shared';
+import { hydrateOwnerVoiceProfile } from './owner-voice-preference';
 
 /**
  * Android-specific speech implementation for Expo SDK 57.
@@ -221,6 +222,35 @@ function speakHindi(params: {
   });
 }
 
+type SpeakParams =
+  | {
+      event: 'booking.created';
+      bookingId: string;
+      language: Language;
+      serviceName: string | null;
+      barberName: string | null;
+      salonName: string | null;
+      date: string | null;
+      time: string | null;
+      onHindiVoiceMissing?: () => void;
+    }
+  | {
+      event: 'booking.rescheduled';
+      bookingId: string;
+      language: Language;
+      date: string | null;
+      time: string | null;
+      onHindiVoiceMissing?: () => void;
+    }
+  | {
+      event: 'booking.cancelled';
+      bookingId: string;
+      language: Language;
+      onHindiVoiceMissing?: () => void;
+    }
+  | { event: 'preview'; bookingId: string; language: Language; onHindiVoiceMissing?: () => void }
+  | { event: 'queue.joined'; bookingId: string; language: Language; tokenNumber: number; serviceName: string | null; onHindiVoiceMissing?: () => void };
+
 export function speakBooking(params: {
   event: 'booking.created';
   bookingId: string;
@@ -247,6 +277,12 @@ export function speakBooking(params: {
   onHindiVoiceMissing?: () => void;
 }): void;
 export function speakBooking(params: {
+  event: 'preview';
+  bookingId: string;
+  language: Language;
+  onHindiVoiceMissing?: () => void;
+}): void;
+export function speakBooking(params: {
   event: 'queue.joined';
   /** The queue entry id (dedupe/debug key only). */
   bookingId: string;
@@ -255,35 +291,16 @@ export function speakBooking(params: {
   serviceName: string | null;
   onHindiVoiceMissing?: () => void;
 }): void;
-export function speakBooking(
-  params:
-    | {
-        event: 'booking.created';
-        bookingId: string;
-        language: Language;
-        serviceName: string | null;
-        barberName: string | null;
-        salonName: string | null;
-        date: string | null;
-        time: string | null;
-        onHindiVoiceMissing?: () => void;
-      }
-    | {
-        event: 'booking.rescheduled';
-        bookingId: string;
-        language: Language;
-        date: string | null;
-        time: string | null;
-        onHindiVoiceMissing?: () => void;
-      }
-    | {
-        event: 'booking.cancelled';
-        bookingId: string;
-        language: Language;
-        onHindiVoiceMissing?: () => void;
-      }
-    | { event: 'queue.joined'; bookingId: string; language: Language; tokenNumber: number; serviceName: string | null; onHindiVoiceMissing?: () => void },
-): void {
+export function speakBooking(params: SpeakParams): void {
+  // The Test button must answer every tap: look for a newly installed voice and warn again if needed.
+  if (params.event === 'preview') lastHindiVoiceMissingAt = 0;
+  void hydrateOwnerVoiceProfile().then((profile) => {
+    if (profile.enabled === false && params.event !== 'preview') return;
+    speakNow(params);
+  });
+}
+
+function speakNow(params: SpeakParams): void {
   const t = voiceAnnouncementsFor(params.language);
   const text =
     params.event === 'booking.created'
@@ -292,7 +309,9 @@ export function speakBooking(
         ? t.bookingRescheduled(params.date, params.time)
         : params.event === 'queue.joined'
           ? t.newCustomerJoined(params.tokenNumber, params.serviceName)
-          : t.bookingCancelled();
+          : params.event === 'preview'
+            ? t.voiceAnnouncementsOn()
+            : t.bookingCancelled();
   const requestedLocale = SPEECH_LOCALE[params.language] ?? SPEECH_LOCALE[Language.EN];
 
   if (readsHindi(params.language)) {

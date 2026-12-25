@@ -474,6 +474,25 @@ describe('speakBooking — Hindi voice-selection hardening (Build 10 physical re
       expect(speakMock.mock.calls[0][1].language).toBe('hi-IN');
     });
 
+    it('switched off: a queue join is not spoken', async () => {
+      hydrateVoiceProfileMock.mockResolvedValue({ enabled: false, style: 'ACCOUNT', tone: 'NATURAL', voiceIdentifier: null });
+      getVoicesMock.mockResolvedValue([{ identifier: 'en', name: 'English', language: 'en-IN', quality: 'Default' }]);
+      speakBooking({ event: 'queue.joined', bookingId: 'q1', language: Language.EN, tokenNumber: 5, serviceName: null });
+      await flush();
+      expect(speakMock).not.toHaveBeenCalled();
+    });
+
+    it('every test tap without a Hindi voice warns, with no five-minute wait', async () => {
+      hydrateVoiceProfileMock.mockResolvedValue({ enabled: true, style: 'HINDI', tone: 'NATURAL', voiceIdentifier: null });
+      getVoicesMock.mockResolvedValue([]);
+      const missing = jest.fn();
+      speakBooking({ event: 'preview', bookingId: 'p', language: Language.HI, onHindiVoiceMissing: missing });
+      await flush();
+      speakBooking({ event: 'preview', bookingId: 'p', language: Language.HI, onHindiVoiceMissing: missing });
+      await flush();
+      expect(missing).toHaveBeenCalledTimes(2);
+    });
+
     it('applies the selected lighter/deeper pitch and prioritizes the exact installed voice', async () => {
       hydrateVoiceProfileMock.mockResolvedValue({
         style: 'ENGLISH',

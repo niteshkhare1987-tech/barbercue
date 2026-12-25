@@ -3,12 +3,15 @@ import type { OwnerVoiceStyle, OwnerVoiceTone } from '@barbercue/shared';
 import { getItem, setItem } from './secure-storage';
 
 export interface MobileOwnerVoiceProfile {
+  /** Off = bookings and queue joins are not spoken on this phone. Banners and phone notifications stay. */
+  enabled: boolean;
   style: OwnerVoiceStyle;
   tone: OwnerVoiceTone;
   voiceIdentifier: string | null;
 }
 
 export const DEFAULT_MOBILE_OWNER_VOICE_PROFILE: MobileOwnerVoiceProfile = {
+  enabled: true,
   style: 'ACCOUNT',
   tone: 'NATURAL',
   voiceIdentifier: null,
@@ -32,6 +35,8 @@ function parse(raw: string | null): MobileOwnerVoiceProfile {
   try {
     const value = JSON.parse(raw) as Partial<MobileOwnerVoiceProfile>;
     return {
+      // Profiles saved before the switch existed have no value: they stay on.
+      enabled: value.enabled !== false,
       style: isStyle(value.style) ? value.style : DEFAULT_MOBILE_OWNER_VOICE_PROFILE.style,
       tone: isTone(value.tone) ? value.tone : DEFAULT_MOBILE_OWNER_VOICE_PROFILE.tone,
       voiceIdentifier:

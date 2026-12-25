@@ -5,6 +5,9 @@ jest.mock('expo-speech', () => ({
   getAvailableVoicesAsync: jest.fn(),
 }));
 
+const mockProfile = { enabled: true, style: 'ACCOUNT', tone: 'NATURAL', voiceIdentifier: null };
+jest.mock('../owner-voice-preference', () => ({ hydrateOwnerVoiceProfile: () => Promise.resolve(mockProfile) }));
+
 import * as Speech from 'expo-speech';
 import {
   androidSpeechLanguageFor,
@@ -17,6 +20,8 @@ const speakMock = Speech.speak as jest.Mock;
 const getVoicesMock = Speech.getAvailableVoicesAsync as jest.Mock;
 
 async function flush(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
@@ -37,6 +42,22 @@ describe('voice-announce.android — Expo SDK 57 Locale(String) workaround', () 
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('switched off: bookings and queue joins stay silent, the test still speaks its own words', async () => {
+    getVoicesMock.mockResolvedValue([{ identifier: 'en', name: 'English', language: 'en-IN', quality: 'Default' }]);
+    mockProfile.enabled = false;
+    try {
+      speakBooking({ event: 'queue.joined', bookingId: 'q1', language: Language.EN, tokenNumber: 5, serviceName: null });
+      speakBooking({ event: 'booking.cancelled', bookingId: 'b1', language: Language.EN });
+      await flush();
+      expect(speakMock).not.toHaveBeenCalled();
+      speakBooking({ event: 'preview', bookingId: 'p', language: Language.EN });
+      await flush();
+      expect(speakMock.mock.calls.map(([text]) => text)).toEqual(['Voice announcements on.']);
+    } finally {
+      mockProfile.enabled = true;
+    }
   });
 
   it('normalizes BCP-47 Hindi tags to the bare primary subtag for Expo Android', () => {

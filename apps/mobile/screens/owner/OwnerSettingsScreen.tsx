@@ -6,6 +6,7 @@ import { useSalon } from '../../lib/salon-context';
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError, Screen, SectionHeader, Skeleton } from '../../components/ui';
+import { OwnerVoiceSettingsCard } from '../../components/owner/OwnerVoiceSettingsCard';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
 import { hiText } from '../../lib/hi-text';
 
@@ -151,6 +152,7 @@ export default function OwnerSettingsScreen() {
     <Screen>
       <SectionHeader eyebrow={copy.eyebrow} title={copy.title} subtitle={selectedSalon?.name ?? copy.subtitle} />
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+      <OwnerVoiceSettingsCard />
       <Card style={styles.card}>
         <Text style={styles.heading}>{copy.business}</Text>
         <Field label={copy.name} value={profile.name} onChangeText={(name) => setProfile((current) => ({ ...current, name }))} />

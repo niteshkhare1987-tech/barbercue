@@ -28,6 +28,11 @@ jest.mock('../../../components/ui', () => {
   };
 });
 
+jest.mock('../../../components/owner/OwnerVoiceSettingsCard', () => {
+  const { Text } = require('react-native');
+  return { OwnerVoiceSettingsCard: () => require('react').createElement(Text, null, 'Sound & alerts') };
+});
+
 const fetchMock = apiFetch as jest.Mock;
 const profilePath = 'dashboard/salons/salon-one/profile';
 const timezonePath = 'dashboard/salons/salon-one/timezone';
@@ -49,6 +54,7 @@ describe('OwnerSettingsScreen', () => {
   it('loads only the selected salon profile and time zone', async () => {
     await render(<OwnerSettingsScreen />);
     await waitFor(() => expect(screen.getByDisplayValue('Synthetic Shop')).toBeTruthy());
+    expect(screen.getByText('Sound & alerts')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith(profilePath);
     expect(fetchMock).toHaveBeenCalledWith(timezonePath);
     expect(screen.getByDisplayValue('Asia/Kolkata')).toBeTruthy();
