@@ -29,6 +29,7 @@ import { OwnerArrivalPromptCoordinator } from '../components/owner/OwnerArrivalP
 import { statusBarStyleFor, useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
 import { useStudioEnabled } from '../lib/ai-studio';
+import { useAssistantEnabled } from '../lib/use-assistant-enabled';
 
 export type OwnerTabParamList = {
   OwnerDashboardTab: undefined;
@@ -56,7 +57,7 @@ type BusinessPanel = NonNullable<NonNullable<OwnerShopStackParamList['OwnerBusin
 
 // Same groups, order and wording as the website's sidebar (apps/web/components/owner/owner-nav.ts).
 // The few sections the app has no page for open on the website.
-function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null, studio: boolean): AppMenuSection[] {
+function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null, studio: boolean, assistant: boolean): AppMenuSection[] {
   const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   const tab = (name: string, params?: object) => () => nav()?.navigate(name, params);
   const shop = (screen: string, params?: object) => () => nav()?.navigate('OwnerShopTab', { screen, params, initial: false });
@@ -142,7 +143,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
       items: [
         { key: 'my-profile', label: L('My Profile', 'मेरी प्रोफ़ाइल'), onPress: tab('OwnerAccountTab', { screen: 'MyProfile', initial: false }) },
         { key: 'account', label: L('My account', 'मेरा खाता'), onPress: tab('OwnerAccountTab', { screen: 'DashboardAccount' }) },
-        { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), onPress: tab('OwnerAccountTab', { screen: 'Assistant', initial: false }) },
+        ...(assistant ? [{ key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), onPress: tab('OwnerAccountTab', { screen: 'Assistant', initial: false }) }] : []),
         { key: 'help', label: L('Help & Support', 'मदद'), onPress: () => void Linking.openURL('https://fastque.com/contact-us').catch(() => undefined) },
         { key: 'issue-dropbox', label: L('Issue DropBox', 'Issue DropBox (समस्या बताएँ)'), onPress: tab('OwnerAccountTab', { screen: 'IssueDropBox', initial: false }) },
       ],
@@ -214,6 +215,7 @@ function OwnerTabs() {
   const { t, language } = useLanguage();
   const { selectedSalonId } = useSalon();
   const studio = useStudioEnabled(selectedSalonId);
+  const assistant = useAssistantEnabled();
   const [menuOpen, setMenuOpen] = useState(false);
   const tabNav = useRef<TabNav | null>(null);
   // Owner report (16 Nov): on phones with Android's back/home bar the 5 tabs sat underneath it. The
@@ -290,7 +292,7 @@ function OwnerTabs() {
       visible={menuOpen}
       onClose={() => setMenuOpen(false)}
       title={readsHindi(language) ? hiText('मेन्यू') : 'Menu'}
-      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId, studio)}
+      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId, studio, assistant)}
     />
     <ThemeFab tabBarHeight={60 + insets.bottom} includeBottomInset />
     <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: selectedSalonId ?? undefined } })} />

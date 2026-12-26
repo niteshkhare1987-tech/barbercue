@@ -5,6 +5,7 @@ import { Language, NOTIFICATION_PATHS, isCustomerActivityType, notificationTypeL
 import { apiFetch } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { isCreditsEnabled } from '../lib/feature-flags';
+import { useAssistantEnabled } from '../lib/use-assistant-enabled';
 import { useLanguage } from '../lib/language-context';
 import { useThemeChoice, type ThemeChoice } from '../lib/theme-mode';
 import { useBack, useGo } from './go';
@@ -61,6 +62,7 @@ export default function Menu() {
   const { say } = useSay();
   const look = useLook();
   const go = useGo();
+  const assistant = useAssistantEnabled();
   const { user, logout, status } = useAuth();
   // Signed out: this screen has nothing left to say.
   useEffect(() => { if (status === 'unauthenticated') go('/'); }, [status, go]);
@@ -95,7 +97,7 @@ export default function Menu() {
         <Line title={say('Offers', 'ऑफ़र')} onPress={() => go('/offers')} />
         <Line title={say('Home services', 'घर पर सर्विस')} onPress={() => go('/account/home-services')} />
         <Line title={say('Work and jobs', 'काम और नौकरी')} onPress={() => go('/account/recruitment')} />
-        <Line title={say('FastQue Assistant', 'FastQue असिस्टेंट')} onPress={() => go('/assistant')} />
+        {assistant ? <Line title={say('FastQue Assistant', 'FastQue असिस्टेंट')} onPress={() => go('/assistant')} /> : null}
         <Title style={group}>{say('Look', 'दिखावट')}</Title>
         <Row style={{ gap: 8, flexWrap: 'wrap', marginTop: 10 }}>{themes.map(([id, name]) => <Chip key={id} title={name} on={choice === id || (id === 'light' && choice === 'designed')} onPress={() => setChoice(id)} />)}</Row>
         <Title style={group}>{say('Language', 'भाषा')}</Title>

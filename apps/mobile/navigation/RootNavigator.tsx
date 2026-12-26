@@ -19,6 +19,7 @@ import { isCreditsEnabled } from '../lib/feature-flags';
 import { fastQue, font } from '../lib/theme';
 import { TabIcon, type TabIconName } from '../components/ui/TabIcon';
 import { AssistantFab } from '../components/assistant/AssistantFab';
+import { useAssistantEnabled } from '../lib/use-assistant-enabled';
 import { ThemeFab } from '../components/ThemeFab';
 import { AppMenuSheet, type AppMenuSection } from '../components/AppMenuSheet';
 import { ICON_ART } from '../components/dashboard/Icon3D';
@@ -41,7 +42,7 @@ type MenuGo = (tab: string, screen: string, params?: Record<string, unknown>) =>
 
 // Owner request (6 Dec): the same menu as the website's customer sidebar (DashboardShell.tsx),
 // in its order and wording, as collapsible sections with 3D icons. Only screens the app has.
-function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean): AppMenuSection[] {
+function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean, assistant: boolean): AppMenuSection[] {
   const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   return [
     {
@@ -82,7 +83,7 @@ function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean):
       items: [
         { key: 'style', label: L('AI Style Advisor', 'AI स्टाइल सलाहकार'), icon: { glyph: '✨', tone: 'purple' }, onPress: () => go('HomeTab', 'StyleAdvisor') },
         { key: 'style-gallery', label: L('AI Style Gallery', 'AI स्टाइल गैलरी'), icon: { glyph: '💇', tone: 'pink' }, onPress: () => go('HomeTab', 'StyleGallery') },
-        { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), icon: { art: ICON_ART.robot, tone: 'purple' }, onPress: () => go('AccountTab', 'Assistant') },
+        ...(assistant ? [{ key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), icon: { art: ICON_ART.robot, tone: 'purple' as const }, onPress: () => go('AccountTab', 'Assistant') }] : []),
         { key: 'dropbox', label: L('Issue DropBox', 'Issue DropBox'), icon: { glyph: '📮', tone: 'gold' }, onPress: () => go('AccountTab', 'IssueDropBox') },
       ],
     },
@@ -182,6 +183,7 @@ function CustomerQueueArrivalPushNavigationBridge() {
 // the app's restrained, editorial visual language rather than a generic icon-driven tab bar.
 export default function RootNavigator() {
   const { fastQue } = useThemeTokens();
+  const assistant = useAssistantEnabled();
   const unreadCount = useUnreadNotificationCount();
   const { t, language } = useLanguage();
   const insets = useSafeAreaInsets();
@@ -195,7 +197,7 @@ export default function RootNavigator() {
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
         title={readsHindi(language) ? hiText('मेन्यू') : 'Menu'}
-        sections={customerMenuSections(readsHindi(language), go, isCreditsEnabled())}
+        sections={customerMenuSections(readsHindi(language), go, isCreditsEnabled(), assistant)}
         collapsible
       />
       <GuestBookingHandoffBridge />
