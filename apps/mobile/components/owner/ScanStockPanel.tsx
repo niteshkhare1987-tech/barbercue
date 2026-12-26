@@ -18,11 +18,12 @@ import {
 } from '@barbercue/shared';
 import { apiFetch, apiUploadImage, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
-import { kindLabel, quantityText, unitShort, UNIT_OPTIONS } from '../../lib/inventory-shared';
+import { UNIT_OPTIONS } from '../../lib/inventory-shared';
 import { inventoryBase, useInventoryLookups } from '../../lib/use-inventory-lookups';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { amount, bi, kindWord, tx, unitChoice, unitWord } from '../../lib/inventory-words';
 
 /**
  * Website parity for apps/web/components/owner/inventory/ScanAddStock.tsx: scan (phone camera) or type a
@@ -34,7 +35,7 @@ import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message || fallback : fallback);
 const num = (text: string) => (text.trim() === '' ? null : Number(text.trim().replace(/[₹,\s]/g, '')));
 const SHELF: Record<StockUsage, string> = { PROFESSIONAL: 'Used on services', RETAIL: 'Sold to customers', BOTH: 'Used and sold' };
-const linkedText = (name: string) => `Barcode linked to "${name}". Scans now find it — add stock below.`;
+const linkedText = (name: string) => bi(`Barcode linked to "${name}". Scans now find it — add stock below.`, `बारकोड "${name}" से जुड़ गया। अब स्कैन से मिलेगा — नीचे स्टॉक जोड़ें।`);
 type Lookup = CatalogLookupResultDto & { hint?: 'UPC_E' };
 
 function Chips<T extends string>({ value, onPick, options }: { value: T; onPick: (v: T) => void; options: ReadonlyArray<{ value: T; label: string }> }) {
@@ -85,7 +86,7 @@ export function ScanStockPanel({ salonId, initialCode }: { salonId: string; /** 
       setLookup({ ...(await apiFetch<CatalogLookupResultDto>(`${base}/${CATALOG_PATHS.catalog}/${CATALOG_PATHS.lookup}?${params.toString()}`)), hint });
     } catch (err) {
       setLookup(null);
-      setError(errorText(err, 'Could not look that barcode up. Check your connection and try again.'));
+      setError(errorText(err, tx('Could not look that barcode up. Check your connection and try again.')));
     } finally {
       setBusy(false);
     }
@@ -101,7 +102,7 @@ export function ScanStockPanel({ salonId, initialCode }: { salonId: string; /** 
   const openCamera = async () => {
     setError(null);
     const granted = permission?.granted || (await requestPermission()).granted;
-    if (!granted) { setError('Camera permission was not given. Type the barcode instead.'); return; }
+    if (!granted) { setError(tx('Camera permission was not given. Type the barcode instead.')); return; }
     handled.current = false;
     setScanning(true);
   };
@@ -111,11 +112,11 @@ export function ScanStockPanel({ salonId, initialCode }: { salonId: string; /** 
   return (
     <>
       <Card>
-        <Text style={styles.heading}>Scan a product</Text>
-        <Text style={styles.muted}>Scan the barcode on the pack with the camera, or type it (a Bluetooth scanner types it for you), to find it in the FastQue product catalog. Then add the stock you received.</Text>
-        <Button title="Scan with camera" onPress={() => void openCamera()} disabled={busy} />
-        <TextInput accessibilityLabel="Barcode" placeholder="Or type the barcode, e.g. 8901234567890" value={code} onChangeText={setCode} keyboardType="number-pad" returnKeyType="search" onSubmitEditing={() => void find(code)} style={styles.input} />
-        <Button title={busy ? 'Looking up…' : 'Look up'} variant="outline" onPress={() => void find(code)} disabled={busy || !code.trim()} />
+        <Text style={styles.heading}>{tx('Scan a product')}</Text>
+        <Text style={styles.muted}>{tx('Scan the barcode on the pack with the camera, or type it (a Bluetooth scanner types it for you), to find it in the FastQue product catalog. Then add the stock you received.')}</Text>
+        <Button title={tx('Scan with camera')} onPress={() => void openCamera()} disabled={busy} />
+        <TextInput accessibilityLabel={tx('Barcode')} placeholder={tx('Or type the barcode, e.g. 8901234567890')} value={code} onChangeText={setCode} keyboardType="number-pad" returnKeyType="search" onSubmitEditing={() => void find(code)} style={styles.input} />
+        <Button title={busy ? tx('Looking up…') : tx('Look up')} variant="outline" onPress={() => void find(code)} disabled={busy || !code.trim()} />
         {!!error && <InlineError message={error} />}
         {!!done && <Text style={styles.ok}>{done}</Text>}
       </Card>
@@ -133,8 +134,8 @@ export function ScanStockPanel({ salonId, initialCode }: { salonId: string; /** 
               void find(result.data, result.type === 'upc_e' ? 'UPC_E' : undefined);
             }}
           />
-          <Text style={styles.cameraHint}>Point the camera at the barcode. Nothing is saved or uploaded.</Text>
-          <Button title="Close camera" variant="secondary" onPress={() => setScanning(false)} />
+          <Text style={styles.cameraHint}>{tx('Point the camera at the barcode. Nothing is saved or uploaded.')}</Text>
+          <Button title={tx('Close camera')} variant="secondary" onPress={() => setScanning(false)} />
         </View>
       </Modal>
       {lookup && (lookup.status === 'FOUND' || lookup.status === 'FOUND_PENDING') && lookup.product && (
@@ -147,7 +148,7 @@ export function ScanStockPanel({ salonId, initialCode }: { salonId: string; /** 
       )}
       {lookup?.status === 'PENDING_ELSEWHERE' && lookup.pendingProductId && (
         <>
-          <Text style={styles.info}>{`Barcode ${lookup.barcode.display} was added by another salon and is waiting for FastQue to check it. You can still add it to your stock under your own product name.`}</Text>
+          <Text style={styles.info}>{bi(`Barcode ${lookup.barcode.display} was added by another salon and is waiting for FastQue to check it. You can still add it to your stock under your own product name.`, `बारकोड ${lookup.barcode.display} किसी और सैलून ने जोड़ा है और FastQue की जाँच बाकी है। आप इसे अपने नाम से स्टॉक में जोड़ सकते हैं।`)}</Text>
           {lookup.salonStock.length === 0 && candidates.length > 0 && <LinkExisting salonId={salonId} candidates={candidates} globalProductId={lookup.pendingProductId} onLinked={(name) => void refresh({ done: linkedText(name) })} />}
           <ReceiveForm salonId={salonId} catalogProductId={lookup.pendingProductId} needsName onDone={(t) => { setDone(t); reset(); }} />
         </>
@@ -163,9 +164,9 @@ function ProductCard({ product, stock }: { product: CatalogProductDto; stock: Ca
   const styles = useThemedStyles(makeStyles);
   return (
     <Card>
-      <Text style={styles.heading}>{`${product.name} · ${product.verificationStatus === 'VERIFIED' ? 'Verified' : 'Waiting for FastQue review'}`}</Text>
-      <Text style={styles.muted}>{[product.brand, product.packSize && product.packUnit ? quantityText(product.packSize, product.packUnit) : null, product.mrp ? `MRP ₹${Number(product.mrp)}` : null, product.barcodes[0] ? `Barcode ${product.barcodes[0].display}` : null].filter(Boolean).join(' · ')}</Text>
-      <Text style={styles.small}>{stock.length === 0 ? 'Not in your stock yet.' : stock.map((s) => `${SHELF[s.usage]}: ${quantityText(s.stockOnHand, s.unit)}`).join(' · ')}</Text>
+      <Text style={styles.heading}>{`${product.name} · ${product.verificationStatus === 'VERIFIED' ? tx('Verified') : tx('Waiting for FastQue review')}`}</Text>
+      <Text style={styles.muted}>{[product.brand, product.packSize && product.packUnit ? amount(product.packSize, product.packUnit) : null, product.mrp ? `MRP ₹${Number(product.mrp)}` : null, product.barcodes[0] ? `${tx('Barcode')} ${product.barcodes[0].display}` : null].filter(Boolean).join(' · ')}</Text>
+      <Text style={styles.small}>{stock.length === 0 ? tx('Not in your stock yet.') : stock.map((s) => `${tx(SHELF[s.usage])}: ${amount(s.stockOnHand, s.unit)}`).join(' · ')}</Text>
     </Card>
   );
 }
@@ -180,16 +181,16 @@ function LinkExisting({ salonId, candidates, globalProductId, onLinked }: { salo
     if (!chosen) return;
     setBusy(true); setError(null);
     try { await linkBarcode(salonId, chosen.inventoryProductId, globalProductId); onLinked(chosen.name); }
-    catch (err) { setError(errorText(err, 'The barcode was not linked — try again.')); }
+    catch (err) { setError(errorText(err, tx('The barcode was not linked — try again.'))); }
     finally { setBusy(false); }
   };
   return (
     <Card>
-      <Text style={styles.heading}>Already in your Products?</Text>
-      <Text style={styles.muted}>If you added this product by hand before, link the barcode to it. Its stock and history stay as they are, and scans will find it.</Text>
-      <Chips value={choice} onPick={setChoice} options={candidates.map((c) => ({ value: c.inventoryProductId, label: [c.name, c.sku ? `code ${c.sku}` : null, `${quantityText(c.stockOnHand, c.unit)} in stock`, c.likelyMatch ? 'looks like this barcode' : null].filter(Boolean).join(' · ') }))} />
+      <Text style={styles.heading}>{tx('Already in your Products?')}</Text>
+      <Text style={styles.muted}>{tx('If you added this product by hand before, link the barcode to it. Its stock and history stay as they are, and scans will find it.')}</Text>
+      <Chips value={choice} onPick={setChoice} options={candidates.map((c) => ({ value: c.inventoryProductId, label: [c.name, c.sku ? bi(`code ${c.sku}`, `कोड ${c.sku}`) : null, bi(`${amount(c.stockOnHand, c.unit)} in stock`, `स्टॉक में ${amount(c.stockOnHand, c.unit)}`), c.likelyMatch ? tx('looks like this barcode') : null].filter(Boolean).join(' · ') }))} />
       {!!error && <InlineError message={error} />}
-      <Button title={busy ? 'Linking…' : 'Link barcode'} onPress={() => void link()} disabled={!choice || busy} />
+      <Button title={busy ? tx('Linking…') : tx('Link barcode')} onPress={() => void link()} disabled={!choice || busy} />
     </Card>
   );
 }
@@ -206,13 +207,13 @@ function ReceiveForm({ salonId, catalogProductId, needsName, onDone }: { salonId
   const submit = async () => {
     const quantity = num(form.quantity);
     const unitCost = num(form.unitCost);
-    if (needsName && !form.name.trim()) { setError('Enter the product name you use in your shop.'); return; }
-    if (!quantity || quantity <= 0) { setError('Enter how many you received.'); return; }
-    if (unitCost === null || unitCost < 0 || Number.isNaN(unitCost)) { setError('Enter the price you paid for one unit.'); return; }
+    if (needsName && !form.name.trim()) { setError(tx('Enter the product name you use in your shop.')); return; }
+    if (!quantity || quantity <= 0) { setError(tx('Enter how many you received.')); return; }
+    if (unitCost === null || unitCost < 0 || Number.isNaN(unitCost)) { setError(tx('Enter the price you paid for one unit.')); return; }
     const sellingPrice = num(form.sellingPrice);
     const reorder = num(form.reorderThreshold);
-    if ([sellingPrice, reorder].some((v) => v !== null && (Number.isNaN(v) || v < 0))) { setError('Prices and the reorder level must be numbers.'); return; }
-    if (form.expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(form.expiryDate)) { setError('Enter the expiry date as YYYY-MM-DD.'); return; }
+    if ([sellingPrice, reorder].some((v) => v !== null && (Number.isNaN(v) || v < 0))) { setError(tx('Prices and the reorder level must be numbers.')); return; }
+    if (form.expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(form.expiryDate)) { setError(tx('Enter the expiry date as YYYY-MM-DD.')); return; }
     setBusy(true); setError(null);
     try {
       const result = await apiFetch<{ product: InventoryProductDto; movement: InventoryMovementDto }>(`${inventoryBase(salonId)}/${CATALOG_PATHS.receive}`, {
@@ -232,9 +233,9 @@ function ReceiveForm({ salonId, catalogProductId, needsName, onDone }: { salonId
         }),
       });
       keyRef.current = newIdempotencyKey();
-      onDone(`Added ${quantityText(String(quantity), result.product.unit)} of ${result.product.name} (${SHELF[form.usage].toLowerCase()}). You now have ${quantityText(result.product.stockOnHand, result.product.unit)}.`);
+      onDone(bi(`Added ${amount(String(quantity), result.product.unit)} of ${result.product.name} (${SHELF[form.usage].toLowerCase()}). You now have ${amount(result.product.stockOnHand, result.product.unit)}.`, `${result.product.name} में ${amount(String(quantity), result.product.unit)} जुड़ा। अब ${amount(result.product.stockOnHand, result.product.unit)} है।`));
     } catch (err) {
-      setError(errorText(err, 'The stock was not added. Nothing changed — try again.'));
+      setError(errorText(err, tx('The stock was not added. Nothing changed — try again.')));
     } finally {
       setBusy(false);
     }
@@ -242,23 +243,23 @@ function ReceiveForm({ salonId, catalogProductId, needsName, onDone }: { salonId
 
   return (
     <Card>
-      <Text style={styles.heading}>Add stock</Text>
-      <Text style={styles.muted}>Stock goes up as a recorded entry in your stock history.</Text>
-      {needsName && <Field label="Product name in your shop" value={form.name} onChange={(v) => set({ name: v })} max={120} />}
-      <Chips value={form.usage} onPick={(v) => set({ usage: v })} options={(Object.keys(SHELF) as StockUsage[]).map((u) => ({ value: u, label: SHELF[u] }))} />
-      <Text style={styles.label}>Counted in</Text>
-      <Chips value={form.unit} onPick={(v) => set({ unit: v })} options={UNIT_OPTIONS.map((u) => ({ value: u.value as InventoryUnit, label: u.label }))} />
-      <Field label={`How many (${unitShort(form.unit)})`} value={form.quantity} onChange={(v) => set({ quantity: v })} keyboard="decimal-pad" />
-      <Field label={`Paid for one ${unitShort(form.unit)} (₹)`} value={form.unitCost} onChange={(v) => set({ unitCost: v })} keyboard="decimal-pad" />
-      {form.usage === 'RETAIL' && <Field label="Selling price (₹, optional)" value={form.sellingPrice} onChange={(v) => set({ sellingPrice: v })} keyboard="decimal-pad" />}
-      <Text style={styles.label}>Supplier (optional)</Text>
-      <Chips value={form.supplierId} onPick={(v) => set({ supplierId: v })} options={[{ value: '', label: 'No supplier' }, ...lookups.suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
-      <Field label="Batch number (optional)" value={form.batchNumber} onChange={(v) => set({ batchNumber: v })} max={60} />
-      <Field label="Expiry date YYYY-MM-DD (optional)" value={form.expiryDate} onChange={(v) => set({ expiryDate: v })} max={10} />
-      <Field label="Storage place (optional)" value={form.storageLocation} onChange={(v) => set({ storageLocation: v })} max={80} />
-      <Field label="Warn me at or below (optional)" value={form.reorderThreshold} onChange={(v) => set({ reorderThreshold: v })} keyboard="decimal-pad" />
+      <Text style={styles.heading}>{tx('Add stock')}</Text>
+      <Text style={styles.muted}>{tx('Stock goes up as a recorded entry in your stock history.')}</Text>
+      {needsName && <Field label={tx('Product name in your shop')} value={form.name} onChange={(v) => set({ name: v })} max={120} />}
+      <Chips value={form.usage} onPick={(v) => set({ usage: v })} options={(Object.keys(SHELF) as StockUsage[]).map((u) => ({ value: u, label: tx(SHELF[u]) }))} />
+      <Text style={styles.label}>{tx('Counted in')}</Text>
+      <Chips value={form.unit} onPick={(v) => set({ unit: v })} options={UNIT_OPTIONS.map((u) => ({ value: u.value as InventoryUnit, label: unitChoice(u.value as InventoryUnit) }))} />
+      <Field label={bi(`How many (${unitWord(form.unit)})`, `कितना (${unitWord(form.unit)})`)} value={form.quantity} onChange={(v) => set({ quantity: v })} keyboard="decimal-pad" />
+      <Field label={bi(`Paid for one ${unitWord(form.unit)} (₹)`, `एक (${unitWord(form.unit)}) की ख़रीद कीमत (₹)`)} value={form.unitCost} onChange={(v) => set({ unitCost: v })} keyboard="decimal-pad" />
+      {form.usage === 'RETAIL' && <Field label={tx('Selling price (₹, optional)')} value={form.sellingPrice} onChange={(v) => set({ sellingPrice: v })} keyboard="decimal-pad" />}
+      <Text style={styles.label}>{tx('Supplier (optional)')}</Text>
+      <Chips value={form.supplierId} onPick={(v) => set({ supplierId: v })} options={[{ value: '', label: tx('No supplier') }, ...lookups.suppliers.map((s) => ({ value: s.id, label: s.name }))]} />
+      <Field label={tx('Batch number (optional)')} value={form.batchNumber} onChange={(v) => set({ batchNumber: v })} max={60} />
+      <Field label={tx('Expiry date YYYY-MM-DD (optional)')} value={form.expiryDate} onChange={(v) => set({ expiryDate: v })} max={10} />
+      <Field label={tx('Storage place (optional)')} value={form.storageLocation} onChange={(v) => set({ storageLocation: v })} max={80} />
+      <Field label={tx('Warn me at or below (optional)')} value={form.reorderThreshold} onChange={(v) => set({ reorderThreshold: v })} keyboard="decimal-pad" />
       {!!error && <InlineError message={error} />}
-      <Button title={busy ? 'Adding…' : 'Add stock'} onPress={() => void submit()} disabled={busy} />
+      <Button title={busy ? tx('Adding…') : tx('Add stock')} onPress={() => void submit()} disabled={busy} />
     </Card>
   );
 }
@@ -275,7 +276,7 @@ function WriteOffForm({ salonId, stock, onDone }: { salonId: string; stock: Cata
   const chosen = stock.find((s) => s.inventoryProductId === productId) ?? stock[0];
   const submit = async () => {
     const q = num(quantity);
-    if (!chosen || !q || q <= 0 || Number.isNaN(q)) { setError('Enter how much to write off.'); return; }
+    if (!chosen || !q || q <= 0 || Number.isNaN(q)) { setError(tx('Enter how much to write off.')); return; }
     setBusy(true); setError(null);
     try {
       await apiFetch(`${inventoryBase(salonId)}/${INVENTORY_PATHS.products}/${chosen.inventoryProductId}/${INVENTORY_PATHS.movements}`, {
@@ -283,9 +284,9 @@ function WriteOffForm({ salonId, stock, onDone }: { salonId: string; stock: Cata
         body: JSON.stringify({ kind, quantity: Math.round(q * 1000) / 1000, ...(reason.trim() ? { reason: reason.trim() } : {}) }),
       });
       keyRef.current = newIdempotencyKey();
-      onDone(`Recorded ${quantityText(String(q), chosen.unit)} as ${kindLabel(kind).toLowerCase()}.`);
+      onDone(bi(`Recorded ${amount(String(q), chosen.unit)} as ${kindWord(kind).toLowerCase()}.`, `${amount(String(q), chosen.unit)} दर्ज हुआ: ${kindWord(kind)}।`));
     } catch (err) {
-      setError(errorText(err, 'Nothing was written off — try again.'));
+      setError(errorText(err, tx('Nothing was written off — try again.')));
     } finally {
       setBusy(false);
     }
@@ -293,13 +294,13 @@ function WriteOffForm({ salonId, stock, onDone }: { salonId: string; stock: Cata
   if (!chosen) return null;
   return (
     <Card>
-      <Text style={styles.heading}>Write off stock</Text>
-      {stock.length > 1 && <Chips value={productId} onPick={setProductId} options={stock.map((s) => ({ value: s.inventoryProductId, label: `${SHELF[s.usage]} · ${quantityText(s.stockOnHand, s.unit)}` }))} />}
-      <Chips value={kind} onPick={setKind} options={INVENTORY_LOSS_KINDS.map((k) => ({ value: k, label: kindLabel(k) }))} />
-      <Field label={`Quantity (${unitShort(chosen.unit)})`} value={quantity} onChange={setQuantity} keyboard="decimal-pad" />
-      <Field label="Note (optional)" value={reason} onChange={setReason} max={300} />
+      <Text style={styles.heading}>{tx('Write off stock')}</Text>
+      {stock.length > 1 && <Chips value={productId} onPick={setProductId} options={stock.map((s) => ({ value: s.inventoryProductId, label: `${tx(SHELF[s.usage])} · ${amount(s.stockOnHand, s.unit)}` }))} />}
+      <Chips value={kind} onPick={setKind} options={INVENTORY_LOSS_KINDS.map((k) => ({ value: k, label: kindWord(k) }))} />
+      <Field label={bi(`Quantity (${unitWord(chosen.unit)})`, `मात्रा (${unitWord(chosen.unit)})`)} value={quantity} onChange={setQuantity} keyboard="decimal-pad" />
+      <Field label={tx('Note (optional)')} value={reason} onChange={setReason} max={300} />
       {!!error && <InlineError message={error} />}
-      <Button title={busy ? 'Saving…' : 'Write off'} variant="outline" onPress={() => void submit()} disabled={busy} />
+      <Button title={busy ? tx('Saving…') : tx('Write off')} variant="outline" onPress={() => void submit()} disabled={busy} />
     </Card>
   );
 }
@@ -330,15 +331,15 @@ function NewProductForm({ salonId, barcode, hint, suggestion, candidates, onCrea
       const { url } = await apiUploadImage<{ url: string }>(`${inventoryBase(salonId)}/${CATALOG_PATHS.catalog}/${CATALOG_PATHS.images}`, { uri: asset.uri, name: asset.fileName ?? 'product.jpg', type: asset.mimeType ?? 'image/jpeg' });
       setPhotos((p) => [...p, url]);
     } catch (err) {
-      setError(errorText(err, 'The photo was not uploaded.'));
+      setError(errorText(err, tx('The photo was not uploaded.')));
     }
   };
 
   const save = async () => {
-    if (!form.name.trim()) { setError('Enter the product name.'); return; }
+    if (!form.name.trim()) { setError(tx('Enter the product name.')); return; }
     const packSize = num(form.packSize);
     const mrp = num(form.mrp);
-    if ([packSize, mrp].some((v) => v !== null && (Number.isNaN(v) || v <= 0))) { setError('Pack size and MRP must be numbers above 0.'); return; }
+    if ([packSize, mrp].some((v) => v !== null && (Number.isNaN(v) || v <= 0))) { setError(tx('Pack size and MRP must be numbers above 0.')); return; }
     setBusy(true); setError(null);
     try {
       const product = await apiFetch<CatalogProductDto>(`${inventoryBase(salonId)}/${CATALOG_PATHS.catalog}/${CATALOG_PATHS.products}`, {
@@ -352,9 +353,9 @@ function NewProductForm({ salonId, barcode, hint, suggestion, candidates, onCrea
       const chosen = candidates.find((c) => c.inventoryProductId === linkTo);
       if (!chosen) { onCreated({}); return; }
       try { await linkBarcode(salonId, chosen.inventoryProductId, product.id); onCreated({ done: linkedText(chosen.name) }); }
-      catch (err) { onCreated({ error: errorText(err, `The product was saved, but the barcode wasn't linked to "${chosen.name}" — link it below.`) }); }
+      catch (err) { onCreated({ error: errorText(err, bi(`The product was saved, but the barcode wasn't linked to "${chosen.name}" — link it below.`, `उत्पाद सेव हुआ, पर बारकोड "${chosen.name}" से नहीं जुड़ा — नीचे जोड़ें।`)) }); }
     } catch (err) {
-      setError(errorText(err, 'The product was not saved — try again.'));
+      setError(errorText(err, tx('The product was not saved — try again.')));
     } finally {
       setBusy(false);
     }
@@ -362,24 +363,24 @@ function NewProductForm({ salonId, barcode, hint, suggestion, candidates, onCrea
 
   return (
     <Card>
-      <Text style={styles.heading}>New product</Text>
-      <Text style={styles.muted}>{`Barcode ${barcode} is not in the FastQue catalog yet. Add it; FastQue reviews it before other salons see it.`}</Text>
-      <Field label="Product name" value={form.name} onChange={(v) => set({ name: v })} max={160} />
-      <Field label="Brand (optional)" value={form.brand} onChange={(v) => set({ brand: v })} max={120} />
-      <Field label="Category (optional)" value={form.category} onChange={(v) => set({ category: v })} max={80} />
-      <Field label="Pack size (optional)" value={form.packSize} onChange={(v) => set({ packSize: v })} keyboard="decimal-pad" />
-      <Chips value={form.packUnit} onPick={(v) => set({ packUnit: v })} options={[{ value: '' as InventoryUnit | '', label: 'No pack unit' }, ...UNIT_OPTIONS.map((u) => ({ value: u.value as InventoryUnit, label: u.label }))]} />
+      <Text style={styles.heading}>{tx('New product')}</Text>
+      <Text style={styles.muted}>{bi(`Barcode ${barcode} is not in the FastQue catalog yet. Add it; FastQue reviews it before other salons see it.`, `बारकोड ${barcode} अभी FastQue कैटलॉग में नहीं है। इसे जोड़ें; दूसरे सैलून को दिखाने से पहले FastQue जाँच करेगा।`)}</Text>
+      <Field label={tx('Product name')} value={form.name} onChange={(v) => set({ name: v })} max={160} />
+      <Field label={tx('Brand (optional)')} value={form.brand} onChange={(v) => set({ brand: v })} max={120} />
+      <Field label={tx('Category (optional)')} value={form.category} onChange={(v) => set({ category: v })} max={80} />
+      <Field label={tx('Pack size (optional)')} value={form.packSize} onChange={(v) => set({ packSize: v })} keyboard="decimal-pad" />
+      <Chips value={form.packUnit} onPick={(v) => set({ packUnit: v })} options={[{ value: '' as InventoryUnit | '', label: tx('No pack unit') }, ...UNIT_OPTIONS.map((u) => ({ value: u.value as InventoryUnit, label: unitChoice(u.value as InventoryUnit) }))]} />
       <Field label="MRP (₹, optional)" value={form.mrp} onChange={(v) => set({ mrp: v })} keyboard="decimal-pad" />
-      <Chips value={form.productType} onPick={(v) => set({ productType: v })} options={[{ value: 'PROFESSIONAL' as ProductType, label: 'Used on services' }, { value: 'RETAIL' as ProductType, label: 'Sold to customers' }, { value: 'BOTH' as ProductType, label: 'Both' }]} />
-      <Button title={`Add a photo (${photos.length})`} variant="outline" onPress={() => void addPhoto()} disabled={busy} />
+      <Chips value={form.productType} onPick={(v) => set({ productType: v })} options={[{ value: 'PROFESSIONAL' as ProductType, label: tx('Used on services') }, { value: 'RETAIL' as ProductType, label: tx('Sold to customers') }, { value: 'BOTH' as ProductType, label: tx('Both') }]} />
+      <Button title={bi(`Add a photo (${photos.length})`, `फ़ोटो जोड़ें (${photos.length})`)} variant="outline" onPress={() => void addPhoto()} disabled={busy} />
       {candidates.length > 0 && (
         <>
-          <Text style={styles.label}>Link to one of your products (optional)</Text>
+          <Text style={styles.label}>{tx('Link to one of your products (optional)')}</Text>
           <Chips value={linkTo} onPick={setLinkTo} options={[{ value: '', label: "Don't link" }, ...candidates.map((c) => ({ value: c.inventoryProductId, label: c.name }))]} />
         </>
       )}
       {!!error && <InlineError message={error} />}
-      <Button title={busy ? 'Saving…' : 'Save product'} onPress={() => void save()} disabled={busy} />
+      <Button title={busy ? tx('Saving…') : tx('Save product')} onPress={() => void save()} disabled={busy} />
     </Card>
   );
 }

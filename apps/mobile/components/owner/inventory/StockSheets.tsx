@@ -35,7 +35,7 @@ function RestockForm({ target: p, suggested, onClose, onDone }: { target: StockT
     if (expiry === undefined) return save.setError(say('Check the expiry date.', 'एक्सपायरी तारीख़ देख लें।'));
     void save.run(
       (headers) => post(invPath(p.salonId, INVENTORY_PATHS.products, p.id, INVENTORY_PATHS.movements), {
-        kind: 'PURCHASE', quantity: units, unitCost: Math.round((inPacks ? cost / perPack : cost) * 100) / 100,
+        kind: 'PURCHASE', quantity: units, unitCost: Math.round((inPacks ? cost / perPack : cost) * 10000) / 10000,
         ...(f.supplierId ? { supplierId: f.supplierId } : {}), ...(f.invoice.trim() ? { reference: f.invoice.trim() } : {}), ...(f.note.trim() ? { reason: f.note.trim() } : {}),
         ...(f.batch.trim() ? { batchNumber: f.batch.trim() } : {}), ...(expiry ? { expiryDate: expiry } : {}),
       }, headers),

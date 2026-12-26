@@ -46,7 +46,7 @@ function Details({ d, reload }: { d: InventoryProductDetailDto; reload: () => Pr
         </View>
       </View>
       {message ? <Notice tone="good" text={message} action={{ title: 'OK', onPress: () => setMessage(null) }} /> : null}
-      {d.pendingApprovals ? <Notice tone="warning" text={`${d.pendingApprovals} ${say('changes wait for the owner’s approval.', 'बदलाव मालिक की मंज़ूरी के इंतज़ार में हैं।')}`} action={{ title: say('Open', 'खोलें'), onPress: () => inv.go({ page: 'approvals', salonId: p.salonId }) }} /> : null}
+      {d.pendingApprovals ? <Notice tone="warning" text={`${d.pendingApprovals} ${say(d.pendingApprovals === 1 ? 'change waits for the owner’s approval.' : 'changes wait for the owner’s approval.', 'बदलाव मालिक की मंज़ूरी के इंतज़ार में हैं।')}`} action={{ title: say('Open', 'खोलें'), onPress: () => inv.go({ page: 'approvals', salonId: p.salonId }) }} /> : null}
       <DashCard>
         <View style={s.between}>
           <View style={s.flex}><Text style={s.muted}>{say('In stock', 'स्टॉक में')}</Text><Text style={s.big} numberOfLines={1} adjustsFontSizeToFit>{q(p.stockOnHand)}</Text></View>

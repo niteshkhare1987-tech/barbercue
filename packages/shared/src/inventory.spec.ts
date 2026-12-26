@@ -26,7 +26,7 @@ describe("inventory shared contract", () => {
       createInventoryMovementSchema.safeParse({
         kind: InventoryMovementKind.PURCHASE,
         quantity: 1,
-        unitCost: 2.251,
+        unitCost: 2.25111,
       }).success,
     ).toBe(false);
   });

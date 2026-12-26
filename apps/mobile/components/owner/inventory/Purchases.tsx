@@ -42,7 +42,7 @@ export function PurchasesPage({ salonId, filter: first }: { salonId: string; fil
             {d.items.map((p) => (
               <Pressable key={p.id} accessibilityRole="button" onPress={() => inv.go({ page: 'purchase', purchaseId: p.id, salonId })} style={({ pressed }) => [s.card, pressed && s.pressed]}>
                 <View style={s.between}><Text style={[s.bodyBold, s.flex]} numberOfLines={1}>{p.supplier?.name ?? say('No supplier', 'सप्लायर नहीं')}</Text><Text style={s.bodyBold}>{money(p.total, currency)}</Text></View>
-                <Text style={s.small}>{[`#${p.number}`, p.invoiceNumber, dayText(p.invoiceDate ?? p.createdAt, locale), `${p.items.length} ${say('products', 'उत्पाद')}`].filter(Boolean).join(' · ')}</Text>
+                <Text style={s.small}>{[`#${p.number}`, p.invoiceNumber, dayText(p.invoiceDate ?? p.createdAt, locale), `${p.items.length} ${say(p.items.length === 1 ? 'product' : 'products', 'उत्पाद')}`].filter(Boolean).join(' · ')}</Text>
                 <View style={s.wrap}><Tag tone={statusTone(p.status)} text={statusWord(p.status, say)} />{Number(p.outstanding) > 0 ? <Tag tone={p.overdue ? 'critical' : 'warning'} text={`${p.overdue ? say('Overdue', 'समय निकल गया') : say('To pay', 'बाकी')} ${money(p.outstanding, currency)}`} /> : null}</View>
               </Pressable>
             ))}

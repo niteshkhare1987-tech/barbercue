@@ -42,7 +42,7 @@ function Body({ o, openProducts, openActivity }: { o: InventoryOverviewDto; open
           <OwnerIcon name="layers" size={34} />
         </View>
         {mixed ? <Text style={s.small}>{say('Branches use different currencies. Choose one branch.', 'शाखाओं की मुद्रा अलग है। एक शाखा चुनें।')}</Text> : null}
-        {o.unknownCostProducts ? <Text style={s.small}>{`${o.unknownCostProducts} ${say('products have no known cost and are not fully counted here.', 'उत्पादों की लागत पता नहीं, वे यहाँ पूरे नहीं गिने गए।')}`}</Text> : null}
+        {o.unknownCostProducts ? <Text style={s.small}>{`${o.unknownCostProducts} ${say(o.unknownCostProducts === 1 ? 'product has no known cost and is not fully counted here.' : 'products have no known cost and are not fully counted here.', 'उत्पादों की लागत पता नहीं, वे यहाँ पूरे नहीं गिने गए।')}`}</Text> : null}
       </DashCard>
       <View style={s.grid}>
         <StatTile style={s.half} icon="box" label={say('Products', 'उत्पाद')} value={String(o.totals.products)} onPress={() => openProducts('ALL')} />
@@ -71,11 +71,11 @@ function Attention({ items, currency, openProducts }: { items: AttentionDto[]; c
     LOW: { icon: 'alert', tone: 'warning', title: () => say('running low', 'कम बचे'), open: () => openProducts('LOW') },
     EXPIRED: { icon: 'missed', tone: 'critical', title: () => say('expired, do not use', 'एक्सपायर, इस्तेमाल न करें'), open: () => openProducts('EXPIRED') },
     EXPIRING: { icon: 'clock', tone: 'warning', title: () => say('expiring soon', 'जल्द एक्सपायर होंगे'), open: () => openProducts('EXPIRING') },
-    PAYMENT: { icon: 'rupee', tone: 'warning', title: (a) => `${say('supplier payments due', 'सप्लायर का भुगतान बाकी')}${a.amount ? ` · ${money(a.amount, currency)}` : ''}`, open: () => inv.go({ page: 'purchases', filter: 'UNPAID' }) },
+    PAYMENT: { icon: 'rupee', tone: 'warning', title: (a) => `${say(a.count === 1 ? 'supplier payment due' : 'supplier payments due', 'सप्लायर का भुगतान बाकी')}${a.amount ? ` · ${money(a.amount, currency)}` : ''}`, open: () => inv.go({ page: 'purchases', filter: 'UNPAID' }) },
     APPROVAL: { icon: 'person', tone: 'warning', title: () => say('waiting for approval', 'मंज़ूरी के इंतज़ार में'), open: () => inv.go({ page: 'approvals' }) },
-    TRANSFER: { icon: 'transfer', tone: 'warning', title: () => say('transfers to receive', 'ट्रांसफ़र लेने हैं'), open: () => inv.go({ page: 'transfers' }) },
-    MISSING_USAGE: { icon: 'scissors', tone: 'warning', title: () => say('services without product use recorded', 'सेवाओं में सामान दर्ज नहीं'), open: () => inv.go({ page: 'usage' }) },
-    UNKNOWN_COST: { icon: 'info', tone: 'warning', title: () => say('products without a cost', 'उत्पादों की लागत नहीं है'), open: () => openProducts('ALL') },
+    TRANSFER: { icon: 'transfer', tone: 'warning', title: (a) => say(a.count === 1 ? 'transfer to receive' : 'transfers to receive', 'ट्रांसफ़र लेने हैं'), open: () => inv.go({ page: 'transfers' }) },
+    MISSING_USAGE: { icon: 'scissors', tone: 'warning', title: (a) => say(a.count === 1 ? 'service without product use recorded' : 'services without product use recorded', 'सेवाओं में सामान दर्ज नहीं'), open: () => inv.go({ page: 'usage' }) },
+    UNKNOWN_COST: { icon: 'info', tone: 'warning', title: (a) => say(a.count === 1 ? 'product without a cost' : 'products without a cost', 'उत्पादों की लागत नहीं है'), open: () => openProducts('ALL') },
   };
   return (
     <DashCard>

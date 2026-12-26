@@ -221,7 +221,7 @@ describe('Scanning', () => {
 describe('Purchases, counts and approvals', () => {
   it('shows a bill’s lines as a draft to check, matched only by exact name', async () => {
     answers = [[/duplicates\?name=Synthetic/, [{ id: 'product-1', name: 'Synthetic shampoo', match: 'NAME', unit: 'EACH', customUnitName: null, stockOnHand: '3' }]]];
-    const line = { quantity: 2, unit: 'EACH', unitPrice: 10, lineTotal: 20, gstRatePercent: null, hsnCode: null, batchNumber: null, expiryDate: null, checked: true, source: '' };
+    const line = { quantity: 2, unit: 'EACH' as const, unitPrice: 10, lineTotal: 20, gstRatePercent: null, hsnCode: null, batchNumber: null, expiryDate: null, checked: true, source: '' };
     const v = await open({ page: 'purchase-new', direct: true, draft: { supplierName: null, supplierGstin: null, invoiceNumber: 'A-1', invoiceDate: '2026-12-01', total: 20, confidence: 90, rawText: '', lines: [{ ...line, name: 'Synthetic shampoo' }, { ...line, name: 'Mystery oil' }] } });
     await waitFor(() => expect(v.getByText('“Mystery oil”')).toBeTruthy());
     expect(v.getByText('Synthetic shampoo')).toBeTruthy();

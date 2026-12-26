@@ -12,6 +12,7 @@ import { quantityText, trimDecimal, unitShort } from '../../lib/inventory-shared
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { amount, bi, tx, unitWord } from '../../lib/inventory-words';
 
 /**
  * Website parity for apps/web/components/owner/inventory/ServiceUsageDialog.tsx: "Which products did
@@ -30,7 +31,7 @@ export function initialPicks(options: VisitUsageOptionsDto): Record<string, Pick
   return Object.fromEntries(options.services.filter((s) => !s.recorded).map((s) => [
     s.serviceId,
     s.lines.map((l) => ({
-      key: l.id, ruleId: l.id, label: `${l.categoryName} · ${trimDecimal(l.quantity)} ${unitShort(l.unit)}`, choices: l.productIds,
+      key: l.id, ruleId: l.id, label: `${l.categoryName} · ${trimDecimal(l.quantity)} ${unitWord(l.unit)}`, choices: l.productIds,
       productId: l.defaultProductId && stocked.has(l.defaultProductId) ? l.defaultProductId : null,
       quantity: trimDecimal(l.quantity), unit: l.unit,
     })),
@@ -73,7 +74,7 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
         setOptions(o);
         setPicks(initialPicks(o));
       })
-      .catch((err) => { if (!cancelled) setLoadError(errorText(err, 'The products for this visit could not be loaded.')); });
+      .catch((err) => { if (!cancelled) setLoadError(errorText(err, tx('The products for this visit could not be loaded.'))); });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per opened sheet
   }, [queueEntryId]);
@@ -84,7 +85,7 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
   const update = (serviceId: string, key: string, patch: Partial<Pick>) => setPicks((all) => ({ ...all, [serviceId]: all[serviceId].map((p) => (p.key === key ? { ...p, ...patch } : p)) }));
   const addExtra = (serviceId: string) => setPicks((all) => ({
     ...all,
-    [serviceId]: [...all[serviceId], { key: `extra-${Date.now()}`, ruleId: null, label: 'Something else', choices: options!.products.map((p) => p.productId), productId: null, quantity: '1', unit: 'EACH' }],
+    [serviceId]: [...all[serviceId], { key: `extra-${Date.now()}`, ruleId: null, label: tx('Something else'), choices: options!.products.map((p) => p.productId), productId: null, quantity: '1', unit: 'EACH' }],
   }));
 
   const complete = async () => {
@@ -93,15 +94,15 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
       await onComplete?.();
       onClose();
     } catch (err) {
-      setError(errorText(err, 'The service could not be completed — try again.'));
+      setError(errorText(err, tx('The service could not be completed — try again.')));
     } finally {
       setBusy(false);
     }
   };
 
   const save = async () => {
-    if (!chosen.length) { if (mode === 'complete') return complete(); setError('Tap the products that were used.'); return; }
-    if (chosen.flatMap((s) => s.items).some((i) => !Number.isFinite(Number(i.quantity)) || Number(i.quantity) <= 0)) { setError('Amounts must be numbers above 0.'); return; }
+    if (!chosen.length) { if (mode === 'complete') return complete(); setError(tx('Tap the products that were used.')); return; }
+    if (chosen.flatMap((s) => s.items).some((i) => !Number.isFinite(Number(i.quantity)) || Number(i.quantity) <= 0)) { setError(tx('Amounts must be numbers above 0.')); return; }
     setBusy(true);
     setError(null);
     try {
@@ -110,40 +111,40 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
         body: JSON.stringify({ services: chosen.map((s) => ({ serviceId: s.serviceId, items: s.items.map((i) => ({ productId: i.productId, quantity: Math.round(Number(i.quantity) * 1000) / 1000, unit: i.unit, ruleId: i.ruleId })) })) }),
       });
       const count = chosen.reduce((n, s) => n + s.items.length, 0);
-      onSaved?.(`${count} product${count === 1 ? '' : 's'} taken off stock.`);
+      onSaved?.(bi(`${count} product${count === 1 ? '' : 's'} taken off stock.`, `${count} उत्पाद स्टॉक से घटे।`));
       if (mode === 'complete') await onComplete?.();
       onClose();
     } catch (err) {
-      setError(errorText(err, 'The products were not saved — try again.'));
+      setError(errorText(err, tx('The products were not saved — try again.')));
     } finally {
       setBusy(false);
     }
   };
 
-  const title = options ? `Products used · #${options.tokenNumber}${options.customerName ? ` ${options.customerName}` : ''}` : 'Products used';
+  const title = options ? `Products used · #${options.tokenNumber}${options.customerName ? ` ${options.customerName}` : ''}` : tx('Products used');
   return (
     <Modal visible animationType="slide" onRequestClose={() => { if (!busy) onClose(); }}>
       <ScrollView contentContainerStyle={styles.sheet} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{title}</Text>
-        {!options && !loadError && <Text style={styles.muted}>Loading the products for this visit…</Text>}
+        {!options && !loadError && <Text style={styles.muted}>{tx('Loading the products for this visit…')}</Text>}
         {!!loadError && <InlineError message={loadError} />}
-        {loadError && mode === 'complete' && <Button title="Complete without recording" onPress={() => void complete()} disabled={busy} />}
+        {loadError && mode === 'complete' && <Button title={tx('Complete without recording')} onPress={() => void complete()} disabled={busy} />}
         {options && (
           <>
-            <Text style={styles.muted}>Tap each product you used. Change the amount if you used more or less.</Text>
+            <Text style={styles.muted}>{tx('Tap each product you used. Change the amount if you used more or less.')}</Text>
             {options.services.map((service) => (
               <View key={service.serviceId} style={styles.service} accessibilityLabel={service.serviceName}>
                 <Text style={styles.serviceName}>{service.serviceName}</Text>
                 {service.recorded ? (
-                  <Text style={styles.muted}>{`Already recorded: ${service.recorded.items.map((i) => `${i.productName} ${trimDecimal(i.enteredQuantity)} ${unitShort(i.enteredUnit)}`).join(', ')}.`}</Text>
+                  <Text style={styles.muted}>{`${tx('Already recorded')}: ${service.recorded.items.map((i) => `${i.productName} ${trimDecimal(i.enteredQuantity)} ${unitWord(i.enteredUnit)}`).join(', ')}.`}</Text>
                 ) : (picks[service.serviceId] ?? []).length === 0 ? (
-                  <Text style={styles.muted}>No products are set up for this service.</Text>
+                  <Text style={styles.muted}>{tx('No products are set up for this service.')}</Text>
                 ) : (picks[service.serviceId] ?? []).map((pick) => {
                   const product = pick.productId ? byId.get(pick.productId) : undefined;
                   return (
                     <View key={pick.key} style={styles.line}>
                       <Text style={styles.lineHead}>{pick.label}</Text>
-                      {pick.choices.length === 0 ? <Text style={styles.muted}>No product in stock for this. Add one under Inventory.</Text> : (
+                      {pick.choices.length === 0 ? <Text style={styles.muted}>{tx('No product in stock for this. Add one under Inventory.')}</Text> : (
                         <View style={styles.chips} accessibilityLabel={pick.label}>
                           {pick.choices.map((id) => {
                             const p = byId.get(id);
@@ -154,7 +155,7 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
                               <Pressable key={id} accessibilityRole="button" accessibilityLabel={p.name} accessibilityState={{ selected }} onPress={() => update(service.serviceId, pick.key, { productId: selected ? null : id, unit: selected ? pick.unit : unitChoices(p, pick.unit).includes(pick.unit) ? pick.unit : p.unit })} style={[styles.card, selected && styles.cardOn, empty && styles.cardEmpty]}>
                                 <Text style={styles.cardName}>{p.name}</Text>
                                 {p.brand ? <Text style={styles.muted}>{p.brand}</Text> : null}
-                                <Text style={styles.muted}>{empty ? 'Out of stock' : `In stock: ${quantityText(p.stockOnHand, p.unit)}`}</Text>
+                                <Text style={styles.muted}>{empty ? tx('Out of stock') : `${tx('In stock')}: ${amount(p.stockOnHand, p.unit)}`}</Text>
                               </Pressable>
                             );
                           })}
@@ -162,10 +163,10 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
                       )}
                       {pick.productId && (
                         <View style={styles.amountRow}>
-                          <TextInput accessibilityLabel={`Amount for ${pick.label}`} value={pick.quantity} onChangeText={(v) => update(service.serviceId, pick.key, { quantity: v })} keyboardType="decimal-pad" style={styles.input} />
+                          <TextInput accessibilityLabel={bi(`Amount for ${pick.label}`, `${pick.label} की मात्रा`)} value={pick.quantity} onChangeText={(v) => update(service.serviceId, pick.key, { quantity: v })} keyboardType="decimal-pad" style={styles.input} />
                           {unitChoices(product, pick.unit).map((u) => (
                             <Pressable key={u} accessibilityRole="button" accessibilityState={{ selected: pick.unit === u }} onPress={() => update(service.serviceId, pick.key, { unit: u })} style={[styles.unit, pick.unit === u && styles.cardOn]}>
-                              <Text style={styles.cardName}>{unitShort(u)}</Text>
+                              <Text style={styles.cardName}>{unitWord(u)}</Text>
                             </Pressable>
                           ))}
                         </View>
@@ -173,24 +174,24 @@ export function ServiceUsageSheet({ queueEntryId, mode, onClose, onComplete, onS
                     </View>
                   );
                 })}
-                {!service.recorded && options.products.length > 0 && <Button title="+ Something else was used" variant="outline" onPress={() => addExtra(service.serviceId)} />}
+                {!service.recorded && options.products.length > 0 && <Button title={tx('+ Something else was used')} variant="outline" onPress={() => addExtra(service.serviceId)} />}
               </View>
             ))}
             {!!error && <InlineError message={error} />}
             {mode === 'complete' ? (
               <View style={styles.row}>
-                <Button title="Complete without recording" variant="outline" onPress={() => void complete()} disabled={busy} style={styles.flex} />
-                <Button title={busy ? 'Saving…' : pending.length === 0 || chosen.length === 0 ? 'Complete service' : 'Save and complete'} onPress={() => void save()} disabled={busy} style={styles.flex} />
+                <Button title={tx('Complete without recording')} variant="outline" onPress={() => void complete()} disabled={busy} style={styles.flex} />
+                <Button title={busy ? tx('Saving…') : pending.length === 0 || chosen.length === 0 ? tx('Complete service') : tx('Save and complete')} onPress={() => void save()} disabled={busy} style={styles.flex} />
               </View>
             ) : (
               <View style={styles.row}>
-                <Button title="Cancel" variant="outline" onPress={onClose} disabled={busy} style={styles.flex} />
-                <Button title={busy ? 'Saving…' : 'Save products used'} onPress={() => void save()} disabled={busy || pending.length === 0} style={styles.flex} />
+                <Button title={tx('Cancel')} variant="outline" onPress={onClose} disabled={busy} style={styles.flex} />
+                <Button title={busy ? tx('Saving…') : tx('Save products used')} onPress={() => void save()} disabled={busy || pending.length === 0} style={styles.flex} />
               </View>
             )}
           </>
         )}
-        {!options && mode === 'record' && <Button title="Cancel" variant="outline" onPress={onClose} />}
+        {!options && mode === 'record' && <Button title={tx('Cancel')} variant="outline" onPress={onClose} />}
       </ScrollView>
     </Modal>
   );

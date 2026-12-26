@@ -22,7 +22,7 @@ export function CountsPage({ salonId }: { salonId: string }) {
             {d.map((c) => (
               <Pressable key={c.id} accessibilityRole="button" onPress={() => inv.go({ page: 'count', countId: c.id, salonId })} style={({ pressed }) => [s.card, pressed && s.pressed]}>
                 <View style={s.between}><Text style={[s.bodyBold, s.flex]}>{dayText(c.createdAt, locale)}</Text><Tag tone={statusTone(c.status)} text={statusWord(c.status, say)} /></View>
-                <Text style={s.small}>{[`${c.items.length} ${say('products', 'उत्पाद')}`, `${c.differences} ${say('differ', 'में फ़र्क')}`, c.createdBy, c.note].filter(Boolean).join(' · ')}</Text>
+                <Text style={s.small}>{[`${c.items.length} ${say(c.items.length === 1 ? 'product' : 'products', 'उत्पाद')}`, `${c.differences} ${say('differ', 'में फ़र्क')}`, c.createdBy, c.note].filter(Boolean).join(' · ')}</Text>
               </Pressable>
             ))}
           </>

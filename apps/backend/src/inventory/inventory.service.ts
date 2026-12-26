@@ -32,6 +32,9 @@ import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
 
+/** Same text as before for whole paise, so a retried older request still matches its first try. */
+const unitCostKey = (cost: number) => cost.toFixed(4).replace(/00$/, '');
+
 export const productRelations = {
   category: { select: { id: true, name: true } },
   supplier: { select: { id: true, name: true } },
@@ -515,7 +518,7 @@ export class InventoryService {
           productId,
           kind: input.kind,
           quantityDelta: quantityDelta.toFixed(3),
-          unitCost: input.unitCost?.toFixed(2) ?? null,
+          unitCost: input.unitCost === undefined ? null : unitCostKey(input.unitCost),
           supplierId: input.supplierId ?? null,
           reason: input.reason?.trim() ?? null,
           reference: input.reference?.trim() ?? null,
@@ -591,7 +594,7 @@ export class InventoryService {
               unitCost:
                 input.unitCost === undefined
                   ? null
-                  : new Prisma.Decimal(input.unitCost.toFixed(2)),
+                  : new Prisma.Decimal(input.unitCost.toFixed(4)),
               reason: input.reason?.trim() || null,
               reference: input.reference?.trim() || null,
               batchNumber: input.batchNumber?.trim() || null,

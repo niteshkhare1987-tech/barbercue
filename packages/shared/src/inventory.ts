@@ -86,6 +86,13 @@ const positiveQuantity = z
   .positive()
   .max(999999999.999)
   .multipleOf(0.001);
+// A price per unit worked out from a pack (₹100 for a box of 3) needs more than paise.
+const nonNegativeUnitCost = z
+  .number()
+  .finite()
+  .nonnegative()
+  .max(9999999999.99)
+  .multipleOf(0.0001);
 const nonNegativeMoney = z
   .number()
   .finite()
@@ -160,7 +167,7 @@ export const createInventoryMovementSchema = z
   .object({
     kind: z.nativeEnum(InventoryMovementKind),
     quantity: positiveQuantity,
-    unitCost: nonNegativeMoney.optional(),
+    unitCost: nonNegativeUnitCost.optional(),
     supplierId: z.string().uuid().optional().nullable(),
     adjustmentDirection: z.enum(["INCREASE", "DECREASE"]).optional(),
     reason: z.string().trim().max(300).optional(),

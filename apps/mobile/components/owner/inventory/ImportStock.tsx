@@ -31,7 +31,7 @@ export function ImportPage({ salonId }: { salonId: string }) {
       <Text selectable style={s.small}>{STOCK_IMPORT_HEADERS.join(', ')}</Text>
       {canPickFiles() ? <Btn kind={preview ? 'outline' : 'primary'} icon="receipt" title={say('Choose Excel or CSV file', 'Excel या CSV फ़ाइल चुनें')} loading={busy && !preview} onPress={() => void choose()} testID="import-pick" /> : <Notice tone="warning" text={say('This app version cannot open files. Update FastQue from the store.', 'यह ऐप वर्शन फ़ाइल नहीं खोल सकता। स्टोर से FastQue अपडेट करें।')} />}
       {error ? <Notice tone="critical" text={error} /> : null}
-      {result ? <Notice tone="good" text={`${result.created} ${say('products added', 'उत्पाद जोड़े गए')}${result.failed.length ? `. ${result.failed.length} ${say('not saved', 'सेव नहीं हुए')}: ${result.failed.slice(0, 5).map((x) => `${x.name} (${x.message})`).join('; ')}` : ''}`} action={{ title: say('Open products', 'उत्पाद खोलें'), onPress: inv.back }} /> : null}
+      {result ? <Notice tone="good" text={`${result.created} ${say(result.created === 1 ? 'product added' : 'products added', 'उत्पाद जोड़े गए')}${result.failed.length ? `. ${result.failed.length} ${say('not saved', 'सेव नहीं हुए')}: ${result.failed.slice(0, 5).map((x) => `${x.name} (${x.message})`).join('; ')}` : ''}`} action={{ title: say('Open products', 'उत्पाद खोलें'), onPress: inv.back }} /> : null}
       {preview ? (
         <>
           <View style={s.wrap}><Tag tone="good" text={`${preview.totals.create} ${say('new', 'नए')}`} /><Tag tone="warning" text={`${preview.totals.exists} ${say('already there, skipped', 'पहले से हैं, छोड़े जाएँगे')}`} /><Tag tone="critical" text={`${preview.totals.error} ${say('with errors, skipped', 'में गलती, छोड़े जाएँगे')}`} /></View>
