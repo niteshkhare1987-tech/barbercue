@@ -38,9 +38,7 @@ export default function OwnerInventoryScreen({ navigation, route }: Props) {
   const go = useCallback((p: InventoryPageParams) => navigation.navigate({ name: 'OwnerInventoryPage', params: p, merge: false } as never), [navigation]);
   const shop = params?.staff ? null : say('Back to Shop', 'दुकान पर वापस');
   const back = useCallback(() => { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('OwnerShop'); }, [navigation]);
-  useAssistantIcon(useCallback(() => {
-    navigation.getParent()?.navigate(params?.staff ? 'StaffAccountTab' : 'OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: selectedSalonId ?? undefined } } as never);
-  }, [navigation, params?.staff, selectedSalonId]));
+  useAssistantIcon(navigation, selectedSalonId);
 
   // One shop: that one. Several: the shop chosen on the dashboard, or all of them together.
   const salonId = !branches?.length ? null : branches.length === 1 ? branches[0].id : chosen !== undefined && (chosen === null || branches.some((b) => b.id === chosen)) ? chosen : branches.find((b) => b.id === selectedSalonId)?.id ?? null;

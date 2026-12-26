@@ -360,6 +360,17 @@ maybe('Unified inventory (authenticated disposable PostgreSQL)', () => {
       expect(await stock(id)).toBe(3);
     });
 
+    it('keeps the full price of a box that does not divide evenly, once per request', async () => {
+      const id = await add({ name: 'Box of three', quantity: 0 });
+      const k = key();
+      for (let i = 0; i < 2; i++)
+        await api('post', `${inv()}/products/${id}/movements`, 'owner', k)
+          .send({ kind: 'PURCHASE', quantity: 3, unitCost: 33.3333 })
+          .expect((r) => expect(r.status).toBeLessThan(300));
+      expect(await stock(id)).toBe(3);
+      expect(Number((await product(id)).averageUnitCost)).toBe(33.3333);
+    });
+
     it('edits details without ever touching the stock', async () => {
       const id = await add({ name: 'Edit me', quantity: 5, unitCost: 10 });
       const path = `${inv()}/products/${id}/detail`;

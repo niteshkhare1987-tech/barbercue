@@ -18,7 +18,7 @@ import { ProductUsagePanel, RecipesPanel } from '../../components/owner/Inventor
 import { ScanStockPanel } from '../../components/owner/ScanStockPanel';
 import { problemText } from '../../lib/inventory-suite';
 import type { Say } from '../../lib/owner-dashboard';
-import { useInventoryBranches } from '../../lib/use-inventory-access';
+import { useAssistantIcon, useInventoryBranches } from '../../lib/use-inventory-access';
 import type { InventoryPageParams } from '../../navigation/inventory-pages';
 
 const titleOf = (p: InventoryPageParams, say: Say): string => ({
@@ -36,6 +36,7 @@ export default function OwnerInventoryPageScreen({ navigation, route }: Props) {
   const [chosen, setChosen] = useState<string | null>(p.salonId ?? null);
   const back = useCallback(() => { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('OwnerInventory'); }, [navigation]);
   const salonId = !branches?.length ? null : branches.find((b) => b.id === chosen)?.id ?? (p.page === 'reports' ? (branches.length === 1 ? branches[0].id : null) : branches[0].id);
+  useAssistantIcon(navigation, salonId);
   const inv = useMemo<Inv | null>(() => {
     if (!branches?.length) return null;
     const branch = branches.find((b) => b.id === salonId) ?? branches[0];

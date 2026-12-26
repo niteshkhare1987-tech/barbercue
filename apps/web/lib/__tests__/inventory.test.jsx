@@ -177,8 +177,8 @@ describe("labels", () => {
     expect(I.MOVEMENT_KINDS).toHaveLength(10);
     expect(I.MOVEMENT_KINDS.every((k) => I.KIND_LABEL[k])).toBe(true);
   });
-  it("offers the eight units the server accepts", () => {
-    expect(I.UNIT_OPTIONS.map((u) => u.value).sort()).toEqual(["BOX", "EACH", "GRAM", "KILOGRAM", "LITER", "MILLILITER", "OTHER", "PACK"]);
+  it("offers every unit the server accepts", () => {
+    expect(I.UNIT_OPTIONS.map((u) => u.value).sort()).toEqual(["BOTTLE", "BOX", "EACH", "GRAM", "KILOGRAM", "KIT", "LITER", "MILLILITER", "OTHER", "PACK", "TUBE"]);
     expect(I.isUnit("LITER")).toBe(true);
     expect(I.isUnit("YARD")).toBe(false);
   });

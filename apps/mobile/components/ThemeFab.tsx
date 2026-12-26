@@ -13,8 +13,8 @@ import { readsHindi } from '@barbercue/shared';
 
 const POSITION_KEY = 'theme_fab_offset_v1';
 const SIZE = 46;
-/** The chat's own buttons sit in this corner. */
-const HIDDEN_ON = new Set(['OwnerConnectChat', 'Conversation']);
+/** The chat's own buttons sit in this corner; the stock forms have fields there. */
+const HIDDEN_ON = new Set(['OwnerConnectChat', 'Conversation', 'OwnerInventoryPage']);
 
 const OPTIONS: Array<{ id: ThemeChoice; en: string; hi: string }> = [
   { id: 'designed', en: 'As designed', hi: 'जैसा डिज़ाइन है' },

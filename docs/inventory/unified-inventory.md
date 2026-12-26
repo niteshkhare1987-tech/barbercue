@@ -19,7 +19,7 @@ products; no parallel system.
 | 9 | Reports | 30-day dashboard, forecast, analytics CSV | Forecast uses real batches | Twelve reports, Excel and PDF, service capacity, purchase list less what is on order |
 | 10 | Activity ledger | Append-only, searchable by product and reference | Names the person and the document | Date, person, type and branch filters |
 | 11 | Safety | Row locks, idempotency keys, tenant checks, owner/admin only | Managers may operate; sensitive changes wait for the owner | Expired stock cannot be used, sold or transferred |
-| 12 | Tests | Inventory, forecast, upload, usage suites | Kept unchanged | Suites for everything above |
+| 12 | Tests | Inventory, forecast, upload, usage suites | Two expectations changed: the forecast's stock at risk (real batches), and unit costs may have four decimals | Suites for everything above |
 
 ## Rules
 
@@ -64,3 +64,22 @@ lines marked so.
 **Drafts.** Invoice photos are read on FastQue's own server with Tesseract, the reader field tracking
 already uses. Speech is turned into text by the phone. Both only fill a form that a person checks;
 neither saves anything. Neither costs money or needs an outside account.
+
+**In the app.** `OwnerInventoryScreen` holds Overview, Products and Activity; every other page opens in
+`OwnerInventoryPageScreen`. Managers reach the same pages from their own tab, which appears only when
+the server says they may manage a branch. The old panels (recipes, usage, predictions, charts, the
+barcode catalogue) are reused inside these pages.
+
+## Known limits
+
+- A counter sale is its own record. It is not added to the customer's service invoice or to the shop's
+  revenue figures.
+- Invoice reading handles one photo at a time and printed English best; the photo is not kept by the
+  reader. A purchase can have files attached separately.
+- Product and invoice pictures are chosen from the phone's photos. The app's camera permission text says
+  no picture is saved, so taking one in the app needs new wording and a new build.
+- PDF exports are in English; Excel exports are in English or Hindi.
+- Without a connection the last loaded figures stay on screen with their time, and an entry that fails
+  can be sent again without being counted twice. Entries are not queued while offline.
+- A product's written explanation in the detailed forecast comes from the server in English and is left
+  out in Hindi; the figures it describes are shown.

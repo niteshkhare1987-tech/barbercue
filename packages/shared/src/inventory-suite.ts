@@ -126,7 +126,7 @@ export const activityQuerySchema = z
   .strict();
 export type ActivityQuery = z.infer<typeof activityQuerySchema>;
 
-export interface InventoryBranchDto { id: string; name: string; currency: string | null; role: InventoryRole }
+export interface InventoryBranchDto { id: string; name: string; currency: string | null; /** Whose calendar "today" is; null means India's. */ timezone?: string | null; role: InventoryRole }
 
 export type StockLevel = "OK" | "LOW" | "OUT";
 export interface StockRowDto {

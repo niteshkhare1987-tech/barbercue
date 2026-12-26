@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { INVENTORY_REPORT_KEYS, INVENTORY_SUITE_PATHS as P, type InventoryReportKey, type InventoryTableReportDto, type ReplenishmentDto, type ReportColumn } from '@barbercue/shared';
 import { hiText } from '../../../lib/hi-text';
 import { allPath, dayText, invPath, money, problemText, readDay, shareDownload, useLoaded, wordFor } from '../../../lib/inventory-suite';
+import { todayInZone } from '../../../lib/revenue-report';
 import type { Say } from '../../../lib/owner-dashboard';
 import { PredictionsPanel } from '../InventoryPredictions';
 import { CardTitle, DashCard } from '../dashboard/parts';
@@ -23,7 +24,6 @@ const titles = (say: Say): Record<InventoryReportKey, [string, string]> => ({
   branches: [say('Branch comparison', 'शाखाओं की तुलना'), say('Your branches side by side', 'आपकी शाखाएँ साथ-साथ')],
   reconciliation: [say('Count differences', 'गिनती का फ़र्क'), say('Counted against the system', 'गिनती और सिस्टम का फ़र्क')],
 });
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export function ReportsPage({ salonId }: { salonId: string | null }) {
   const inv = useInv();
@@ -35,8 +35,10 @@ export function ReportsPage({ salonId }: { salonId: string | null }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = titles(say);
-  const from = range === 'own' ? readDay(own.from) ?? null : iso(new Date(Date.now() - (Number(range) - 1) * 86400000));
-  const to = range === 'own' ? readDay(own.to) ?? null : iso(new Date());
+  // The shop's calendar, not the phone's: the server counts days the same way.
+  const zone = (inv.branches.find((b) => b.id === salonId) ?? inv.branches[0])?.timezone || 'Asia/Kolkata';
+  const from = range === 'own' ? readDay(own.from) ?? null : todayInZone(zone, new Date(Date.now() - (Number(range) - 1) * 86400000));
+  const to = range === 'own' ? readDay(own.to) ?? null : todayInZone(zone);
   const query = { salonId, from, to };
   const data = useLoaded<InventoryTableReportDto>(allPath(`${P.reports}/${key}`, query));
   const cell = (c: ReportColumn, v: string | number | null, currency: string | null) => v === null || v === undefined || v === '' ? '—' : c.type === 'money' ? money(v, currency) : c.type === 'percent' ? `${v}%` : c.type === 'date' ? dayText(String(v), locale) : c.type === 'code' ? wordFor(String(v), hi) : c.type === 'number' ? Number(v).toLocaleString('en-IN', { maximumFractionDigits: 3 }) : String(v);

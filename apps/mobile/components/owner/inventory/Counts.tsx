@@ -78,6 +78,7 @@ function CountForm({ salonId, count, productId, onSaved }: { salonId: string; co
   const submit = (send: boolean) => {
     if (!lines.length) return save.setError(say('Count at least one product.', 'कम से कम एक उत्पाद गिनें।'));
     if (lines.some((l) => l.n === undefined || l.n === null)) return save.setError(say('Check the quantities: use digits only.', 'मात्रा देखें: सिर्फ़ अंक लिखें।'));
+    if (send && lines.some((l) => l.r && l.n !== Number(l.r.stockOnHand) && !l.v.reason.trim() && !reason.trim())) return save.setError(say('Write a reason for each difference.', 'हर फ़र्क की वजह लिखें।'));
     const body = { note: count?.note ?? null, lines: lines.map((l) => ({ productId: l.id, countedQuantity: l.n!, reason: l.v.reason.trim() || (l.r && l.n !== Number(l.r.stockOnHand) ? reason.trim() : '') || null })) };
     void save.run(async (h) => {
       const saved = count ? await post<StockCountDto>(invPath(salonId, P.counts, count.id), body, h, 'PUT') : (await post<{ count: StockCountDto }>(invPath(salonId, P.counts), body, h)).count;

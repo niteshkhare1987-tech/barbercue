@@ -166,7 +166,7 @@ export class SalonAccessService {
       const role = await this.assertInventoryAccess(userId, salonId);
       const s = await this.prisma.salon.findUniqueOrThrow({
         where: { id: salonId },
-        select: { id: true, name: true, currency: true },
+        select: { id: true, name: true, currency: true, timezone: true },
       });
       return [{ ...s, role }];
     }
@@ -178,7 +178,9 @@ export class SalonAccessService {
       },
       select: {
         salonId: true,
-        salon: { select: { id: true, name: true, currency: true } },
+        salon: {
+          select: { id: true, name: true, currency: true, timezone: true },
+        },
       },
       orderBy: { createdAt: 'asc' },
     });

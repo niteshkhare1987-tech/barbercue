@@ -244,6 +244,35 @@ describe('Purchases, counts and approvals', () => {
     expect(JSON.parse(calls('/counts')[0][1].body)).toEqual({ note: null, lines: [{ productId: 'product-1', countedQuantity: 2, reason: 'one broke' }] });
   });
 
+  it('asks for the reason of a difference before anything is sent', async () => {
+    const v = await open({ page: 'count', productId: 'product-1' });
+    await waitFor(() => expect(v.getByTestId('count-product-1')).toBeTruthy());
+    await fireEvent.changeText(v.getByTestId('count-product-1'), '2');
+    await fireEvent.press(v.getByTestId('count-send'));
+    await waitFor(() => expect(v.getByText('Write a reason for each difference.')).toBeTruthy());
+    expect(calls('/counts')).toHaveLength(0);
+  });
+
+  it('counts report days on the shop’s calendar', async () => {
+    branches = [{ ...branch(), timezone: 'Pacific/Kiritimati' } as ReturnType<typeof branch>];
+    answers = [[/inventory\/reports\//, { key: 'valuation', from: '2026-01-01', to: '2026-01-02', currency: 'INR', columns: [{ key: 'name', label: 'Product', labelHi: 'उत्पाद', type: 'text' }], rows: [], totals: null, notes: [] }]];
+    const v = await open({ page: 'reports' });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Pacific/Kiritimati' }).format(new Date());
+    await waitFor(() => expect(apiFetch.mock.calls.some(([p]) => String(p).includes('to=' + today))).toBe(true));
+    await v.unmount();
+  });
+
+  it('shows the older stock panels in Hindi too', () => {
+    const { setCurrentLanguage } = jest.requireActual('../../../lib/current-language');
+    const { tx, bi, amount } = jest.requireActual('../../../lib/inventory-words');
+    expect([tx('Service recipes'), amount('2.000', 'KIT')]).toEqual(['Service recipes', '2 kits']);
+    setCurrentLanguage('HI');
+    expect(tx('Service recipes')).toBe('सेवा रेसिपी');
+    expect(bi('Used', 'इस्तेमाल')).toBe('इस्तेमाल');
+    expect(tx('Not a known sentence')).toBe('Not a known sentence');
+    setCurrentLanguage('EN');
+  });
+
   it('lets only an owner decide a waiting change', async () => {
     answers = [[/approvals$/, [{ id: 'a-1', productId: 'product-1', productName: 'Synthetic shampoo', unit: 'EACH', customUnitName: null, kind: 'DAMAGE', quantityDelta: '-1', reason: 'fell', status: 'PENDING', requestedBy: 'M', reviewedBy: null, reviewNote: null, createdAt: '2026-12-01T00:00:00Z' }]]];
     const owner = await open({ page: 'approvals' });

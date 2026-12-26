@@ -66,8 +66,8 @@ function Details({ d, reload }: { d: InventoryProductDetailDto; reload: () => Pr
         <Text style={s.small}>{say('Cost is the average of what you paid. Profit is per unit sold.', 'लागत आपकी ख़रीद का औसत है। मुनाफ़ा हर इकाई पर है।')}</Text>
       </DashCard>
       <View style={s.row}>
-        <Btn kind="primary" icon="plus" title={say('Stock in', 'स्टॉक जोड़ें')} onPress={() => setSheet('in')} style={s.flex} testID="stock-in" />
-        <Btn title={say('Stock out', 'स्टॉक घटाएँ')} onPress={() => setSheet('out')} style={s.flex} testID="stock-out" />
+        <Btn kind="primary" icon="plus" title={say('Stock in', 'जोड़ें')} onPress={() => setSheet('in')} style={s.flex} testID="stock-in" />
+        <Btn title={say('Stock out', 'घटाएँ')} onPress={() => setSheet('out')} style={s.flex} testID="stock-out" />
         <Btn title={say('Count', 'गिनें')} onPress={() => inv.go({ page: 'count', productId: p.id, salonId: p.salonId })} style={s.flex} label={say('Count stock', 'स्टॉक गिनें')} />
       </View>
       {p.usage && p.usage !== 'PROFESSIONAL' ? <Btn icon="cart" title={say('Sell to a customer', 'ग्राहक को बेचें')} onPress={() => inv.go({ page: 'sales', salonId: p.salonId })} /> : null}

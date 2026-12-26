@@ -23,8 +23,8 @@ export function LossesPage({ salonId }: { salonId: string }) {
       <BranchPicker />
       <Btn kind="primary" icon="trash" title={say('Record damage, expiry or loss', 'टूट-फूट, एक्सपायरी या नुकसान लिखें')} onPress={() => setPicking(true)} testID="loss-new" />
       <View style={s.row}>
-        <Btn icon="returning" title={say('Supplier return', 'सप्लायर को लौटाएँ')} onPress={() => inv.go({ page: 'purchases', salonId })} style={s.flex} />
-        <Btn icon="cart" title={say('Customer return', 'ग्राहक की वापसी')} onPress={() => inv.go({ page: 'sales', salonId })} style={s.flex} />
+        <Btn title={say('Supplier return', 'सप्लायर वापसी')} onPress={() => inv.go({ page: 'purchases', salonId })} style={s.flex} />
+        <Btn title={say('Customer return', 'ग्राहक वापसी')} onPress={() => inv.go({ page: 'sales', salonId })} style={s.flex} />
       </View>
       <Text style={s.small}>{say('For a supplier return, open the purchase and choose “Return items”.', 'सप्लायर को लौटाने के लिए ख़रीद खोलें और “सामान लौटाएँ” चुनें।')}</Text>
       {message ? <Notice tone="good" text={message} /> : null}

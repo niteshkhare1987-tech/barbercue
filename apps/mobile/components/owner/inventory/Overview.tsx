@@ -42,13 +42,13 @@ function Body({ o, openProducts, openActivity }: { o: InventoryOverviewDto; open
           <OwnerIcon name="layers" size={34} />
         </View>
         {mixed ? <Text style={s.small}>{say('Branches use different currencies. Choose one branch.', 'शाखाओं की मुद्रा अलग है। एक शाखा चुनें।')}</Text> : null}
-        {o.unknownCostProducts ? <Text style={s.small}>{`${o.unknownCostProducts} ${say(o.unknownCostProducts === 1 ? 'product has no known cost and is not fully counted here.' : 'products have no known cost and are not fully counted here.', 'उत्पादों की लागत पता नहीं, वे यहाँ पूरे नहीं गिने गए।')}`}</Text> : null}
+        {o.unknownCostProducts ? <Text style={s.small}>{`${o.unknownCostProducts} ${say(o.unknownCostProducts === 1 ? 'product has no known cost and is not fully counted here.' : 'products have no known cost and are not fully counted here.', o.unknownCostProducts === 1 ? 'उत्पाद की लागत पता नहीं, वह यहाँ पूरा नहीं गिना गया।' : 'उत्पादों की लागत पता नहीं, वे यहाँ पूरे नहीं गिने गए।')}`}</Text> : null}
       </DashCard>
       <View style={s.grid}>
         <StatTile style={s.half} icon="box" label={say('Products', 'उत्पाद')} value={String(o.totals.products)} onPress={() => openProducts('ALL')} />
         <StatTile style={s.half} icon="alert" label={say('Low stock', 'कम स्टॉक')} value={String(o.totals.low)} onPress={() => openProducts('LOW')} />
         <StatTile style={s.half} icon="cancel" label={say('Out of stock', 'स्टॉक ख़त्म')} value={String(o.totals.out)} onPress={() => openProducts('OUT')} />
-        <StatTile style={s.half} icon="clock" label={say('Expiring', 'एक्सपायर होने वाले')} value={String(o.totals.expiring)} onPress={() => openProducts('EXPIRING')} />
+        <StatTile style={s.half} icon="clock" label={say('Expiring', 'एक्सपायरी')} value={String(o.totals.expiring)} onPress={() => openProducts('EXPIRING')} />
       </View>
       <Attention items={o.attention} currency={o.currency} openProducts={openProducts} />
       <SmartList items={o.purchaseList} currency={o.currency} />
@@ -75,7 +75,7 @@ function Attention({ items, currency, openProducts }: { items: AttentionDto[]; c
     APPROVAL: { icon: 'person', tone: 'warning', title: () => say('waiting for approval', 'मंज़ूरी के इंतज़ार में'), open: () => inv.go({ page: 'approvals' }) },
     TRANSFER: { icon: 'transfer', tone: 'warning', title: (a) => say(a.count === 1 ? 'transfer to receive' : 'transfers to receive', 'ट्रांसफ़र लेने हैं'), open: () => inv.go({ page: 'transfers' }) },
     MISSING_USAGE: { icon: 'scissors', tone: 'warning', title: (a) => say(a.count === 1 ? 'service without product use recorded' : 'services without product use recorded', 'सेवाओं में सामान दर्ज नहीं'), open: () => inv.go({ page: 'usage' }) },
-    UNKNOWN_COST: { icon: 'info', tone: 'warning', title: (a) => say(a.count === 1 ? 'product without a cost' : 'products without a cost', 'उत्पादों की लागत नहीं है'), open: () => openProducts('ALL') },
+    UNKNOWN_COST: { icon: 'info', tone: 'warning', title: (a) => say(a.count === 1 ? 'product without a cost' : 'products without a cost', a.count === 1 ? 'उत्पाद की लागत नहीं है' : 'उत्पादों की लागत नहीं है'), open: () => openProducts('ALL') },
   };
   return (
     <DashCard>
