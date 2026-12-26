@@ -55,7 +55,7 @@ export const CONTENT_UNITS: readonly InventoryUnit[] = ["GRAM", "KILOGRAM", "MIL
 export interface StockUnitInfo {
   /** The unit the product's stock is counted in. */
   unit: InventoryUnit;
-  /** What one counted unit contains (e.g. 1 bottle = 195 ml), when counted in EACH/PACK/BOX. */
+  /** What one counted unit contains (e.g. 1 bottle = 195 ml), when counted in pieces, packs, bottles... */
   contentSize?: string | number | null;
   contentUnit?: InventoryUnit | null;
 }
@@ -102,6 +102,9 @@ function unitWord(unit: InventoryUnit, singular = false): string {
     PACK: ["packs", "pack"],
     BOX: ["boxes", "box"],
     OTHER: ["units", "unit"],
+    BOTTLE: ["bottles", "bottle"],
+    TUBE: ["tubes", "tube"],
+    KIT: ["kits", "kit"],
   };
   return words[unit][singular ? 1 : 0];
 }
@@ -155,9 +158,10 @@ export const putServiceRecipeSchema = z
     lines: z.array(serviceRecipeLineSchema).max(20),
   })
   .strict()
-  .refine((v) => new Set(v.lines.map((l) => l.inventoryCategoryId)).size === v.lines.length, {
+  // Several products of one category are fine (a facial kit and a glow pack); the same line twice is not.
+  .refine((v) => new Set(v.lines.map((l) => `${l.inventoryCategoryId}:${l.defaultProductId ?? ""}`)).size === v.lines.length, {
     path: ["lines"],
-    message: "Each product category can appear once per service.",
+    message: "Each product can appear once per service.",
   });
 export type PutServiceRecipeInput = z.infer<typeof putServiceRecipeSchema>;
 
@@ -198,7 +202,11 @@ export const recordServiceUsageSchema = z
   });
 export type RecordServiceUsageInput = z.infer<typeof recordServiceUsageSchema>;
 
-export const reverseServiceUsageSchema = z.object({ reason: z.string().trim().min(3).max(300) }).strict();
+/**
+ * restoreStock: false = the materials were used up, so the record is corrected but nothing goes back
+ * on the shelf. Leaving it out keeps the earlier meaning (a wrong entry: put the stock back).
+ */
+export const reverseServiceUsageSchema = z.object({ reason: z.string().trim().min(3).max(300), restoreStock: z.boolean().optional() }).strict();
 export type ReverseServiceUsageInput = z.infer<typeof reverseServiceUsageSchema>;
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD");

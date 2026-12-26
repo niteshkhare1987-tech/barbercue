@@ -25,6 +25,7 @@ import {
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { usableStock } from './suite/inventory-kit';
 import {
   ServiceCompletedHook,
   type ServiceCompletedEvent,
@@ -179,7 +180,9 @@ export class ServiceUsageService implements OnModuleInit {
     userId: string,
     salonId: string,
   ): Promise<ServiceRecipeDto[]> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const [services, rules] = await Promise.all([
       this.prisma.service.findMany({
         where: { salonId },
@@ -217,7 +220,9 @@ export class ServiceUsageService implements OnModuleInit {
     serviceId: string,
     input: PutServiceRecipeInput,
   ): Promise<ServiceRecipeDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const service = await this.prisma.service.findFirst({
       where: { id: serviceId, salonId },
       select: { id: true, name: true, category: true, isActive: true },
@@ -235,7 +240,7 @@ export class ServiceUsageService implements OnModuleInit {
     const [categories, products] = await Promise.all([
       this.prisma.inventoryCategory.findMany({
         where: { salonId, id: { in: categoryIds } },
-        select: { id: true },
+        select: { id: true, name: true },
       }),
       this.prisma.inventoryProduct.findMany({
         where: { salonId, id: { in: productIds }, isActive: true },
@@ -278,12 +283,31 @@ export class ServiceUsageService implements OnModuleInit {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // One save at a time per service, so versions count up without gaps or clashes.
+      await tx.$queryRaw(
+        Prisma.sql`SELECT "id" FROM "services" WHERE "id" = ${serviceId} FOR UPDATE`,
+      );
+      // Lines keep their identity: the same category and product first, then the same category.
+      const old = await tx.serviceProductRule.findMany({
+        where: { salonId, serviceId },
+        orderBy: { sortOrder: 'asc' },
+      });
+      const kept = new Map<number, string>();
+      const take = (index: number, exact: boolean) => {
+        const line = input.lines[index];
+        const at = old.findIndex(
+          (r) =>
+            r.inventoryCategoryId === line.inventoryCategoryId &&
+            (!exact || r.defaultProductId === (line.defaultProductId ?? null)),
+        );
+        if (at >= 0) kept.set(index, old.splice(at, 1)[0].id);
+      };
+      input.lines.forEach((_, i) => take(i, true));
+      input.lines.forEach((_, i) => {
+        if (!kept.has(i)) take(i, false);
+      });
       await tx.serviceProductRule.deleteMany({
-        where: {
-          salonId,
-          serviceId,
-          inventoryCategoryId: { notIn: categoryIds },
-        },
+        where: { id: { in: old.map((r) => r.id) } },
       });
       for (const [index, line] of input.lines.entries()) {
         const data = {
@@ -293,22 +317,43 @@ export class ServiceUsageService implements OnModuleInit {
           autoDeduct: line.autoDeduct,
           sortOrder: index,
         };
-        await tx.serviceProductRule.upsert({
-          where: {
-            serviceId_inventoryCategoryId: {
+        const id = kept.get(index);
+        if (id) await tx.serviceProductRule.update({ where: { id }, data });
+        else
+          await tx.serviceProductRule.create({
+            data: {
+              salonId,
               serviceId,
               inventoryCategoryId: line.inventoryCategoryId,
+              ...data,
             },
-          },
-          create: {
-            salonId,
-            serviceId,
-            inventoryCategoryId: line.inventoryCategoryId,
-            ...data,
-          },
-          update: data,
-        });
+          });
       }
+      const last = await tx.serviceRecipeVersion.findFirst({
+        where: { serviceId },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      await tx.serviceRecipeVersion.create({
+        data: {
+          salonId,
+          serviceId,
+          version: (last?.version ?? 0) + 1,
+          createdByUserId: userId,
+          lines: input.lines.map((l) => ({
+            inventoryCategoryId: l.inventoryCategoryId,
+            categoryName:
+              categories.find((c) => c.id === l.inventoryCategoryId)?.name ??
+              '',
+            quantity: l.quantity.toFixed(3),
+            unit: l.unit,
+            defaultProductId: l.defaultProductId ?? null,
+            defaultProductName:
+              products.find((p) => p.id === l.defaultProductId)?.name ?? null,
+            autoDeduct: l.autoDeduct,
+          })),
+        },
+      });
       await tx.auditLog.create({
         data: {
           actorUserId: userId,
@@ -352,7 +397,7 @@ export class ServiceUsageService implements OnModuleInit {
         where: {
           salonId: entry.salonId,
           isActive: true,
-          usage: 'PROFESSIONAL',
+          usage: { in: ['PROFESSIONAL', 'BOTH'] },
         },
         select: {
           id: true,
@@ -390,6 +435,12 @@ export class ServiceUsageService implements OnModuleInit {
         include: usageInclude,
       }),
     ]);
+    // Expired batches cannot be used on a customer, so they are not offered as stock.
+    const usable = await usableStock(
+      this.prisma,
+      entry.salonId,
+      products.map((p) => p.id),
+    );
     const recentRank = new Map<string, number>();
     for (const r of recent)
       if (!recentRank.has(r.productId))
@@ -400,7 +451,7 @@ export class ServiceUsageService implements OnModuleInit {
       brand: p.globalProduct?.brand ?? null,
       imageUrl: p.globalProduct?.images[0]?.url ?? null,
       categoryId: p.categoryId,
-      stockOnHand: p.stockOnHand.toFixed(3),
+      stockOnHand: (usable.get(p.id) ?? p.stockOnHand.times(0)).toFixed(3),
       unit: p.unit,
       contentSize: p.contentSize?.toFixed(3) ?? null,
       contentUnit: p.contentUnit,
@@ -575,6 +626,8 @@ export class ServiceUsageService implements OnModuleInit {
           WHERE "salonId" = ${entry.salonId} AND "id" IN (${Prisma.join(ids)})
           ORDER BY "id" FOR UPDATE
         `);
+        const usable = await usableStock(tx, entry.salonId, ids);
+        const left = (id: string) => usable.get(id) ?? new Prisma.Decimal(0);
         const needed = new Map<string, Prisma.Decimal>();
         for (const s of toWrite)
           for (const i of s.items)
@@ -586,13 +639,12 @@ export class ServiceUsageService implements OnModuleInit {
             );
         const short = [...needed.entries()].filter(([id, qty]) => {
           const row = locked.find((l) => l.id === id);
-          return !row || row.stockOnHand.lessThan(qty);
+          return !row || left(id).lessThan(qty);
         });
         if (short.length) {
           const names = short.map(([id, qty]) => {
             const p = products.find((x) => x.id === id)!;
-            const left = locked.find((l) => l.id === id)?.stockOnHand;
-            return `${p.name} (needs ${qty.toFixed(3)}, ${left?.toFixed(3) ?? '0'} left)`;
+            return `${p.name} (needs ${qty.toFixed(3)}, ${left(id).toFixed(3)} left)`;
           });
           throw new AppException(
             InventoryErrorCode.INSUFFICIENT_STOCK,
@@ -601,6 +653,12 @@ export class ServiceUsageService implements OnModuleInit {
           );
         }
 
+        const versions = await tx.serviceRecipeVersion.findMany({
+          where: { serviceId: { in: toWrite.map((s) => s.serviceId) } },
+          orderBy: { version: 'desc' },
+          distinct: ['serviceId'],
+          select: { id: true, serviceId: true },
+        });
         for (const s of toWrite) {
           const usage = await tx.serviceUsage.create({
             data: {
@@ -610,6 +668,8 @@ export class ServiceUsageService implements OnModuleInit {
               staffId,
               source,
               recordedByUserId: userId,
+              recipeVersionId:
+                versions.find((v) => v.serviceId === s.serviceId)?.id ?? null,
             },
           });
           for (const i of s.items) {
@@ -627,6 +687,8 @@ export class ServiceUsageService implements OnModuleInit {
                     300,
                   ),
                 reference: `service-usage:${usage.id}`,
+                sourceType: 'SERVICE',
+                sourceId: usage.id,
                 idempotencyKey: key,
                 requestHash: createHash('sha256').update(key).digest('hex'),
               },
@@ -704,7 +766,10 @@ export class ServiceUsageService implements OnModuleInit {
     }
   }
 
-  /** Owner/admin correction: puts the stock back with ADJUSTMENT entries and marks the usage reversed. */
+  /**
+   * Owner/admin correction: marks the usage reversed. Whether the stock goes back is the person's
+   * choice; when it does, each batch gets back exactly what was taken from it.
+   */
   async reverse(
     userId: string,
     salonId: string,
@@ -723,6 +788,7 @@ export class ServiceUsageService implements OnModuleInit {
         HttpStatus.NOT_FOUND,
       );
     const reason = input.reason.trim();
+    const restore = input.restoreStock ?? true;
     await this.prisma.$transaction(async (tx) => {
       const claim = await tx.serviceUsage.updateMany({
         where: { id: usageId, salonId, status: 'RECORDED' },
@@ -731,6 +797,7 @@ export class ServiceUsageService implements OnModuleInit {
           reversedAt: new Date(),
           reversedByUserId: userId,
           reversalReason: reason,
+          stockRestored: restore,
         },
       });
       if (claim.count === 0)
@@ -745,7 +812,7 @@ export class ServiceUsageService implements OnModuleInit {
         WHERE "salonId" = ${salonId} AND "id" IN (${Prisma.join(ids)})
         ORDER BY "id" FOR UPDATE
       `);
-      for (const item of usage.items) {
+      for (const item of restore ? usage.items : []) {
         const key = `svc-usage-rev:${item.id}`;
         const movement = await tx.inventoryMovement.create({
           data: {
@@ -760,6 +827,9 @@ export class ServiceUsageService implements OnModuleInit {
                 300,
               ),
             reference: `service-usage:${usage.id}`,
+            reversesMovementId: item.movementId,
+            sourceType: 'SERVICE_CORRECTION',
+            sourceId: usage.id,
             idempotencyKey: key,
             requestHash: createHash('sha256').update(key).digest('hex'),
           },
@@ -776,7 +846,7 @@ export class ServiceUsageService implements OnModuleInit {
           action: 'SERVICE_USAGE_REVERSED',
           entityType: 'ServiceUsage',
           entityId: usageId,
-          metadata: { salonId, reason },
+          metadata: { salonId, reason, stockRestored: restore },
         },
       });
     }, TX);
@@ -945,7 +1015,9 @@ export class ServiceUsageService implements OnModuleInit {
     salonId: string,
     query: ServiceVisitsQuery,
   ): Promise<ServiceVisitsDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const tz = await this.timeZone(salonId);
     const today = dayString(new Date(), tz);
     const to = query.to ?? today;
@@ -1020,7 +1092,9 @@ export class ServiceUsageService implements OnModuleInit {
     salonId: string,
     query: InventoryDashboardQuery,
   ): Promise<InventoryDashboardDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
       select: { timezone: true, currency: true },
@@ -1075,8 +1149,8 @@ export class ServiceUsageService implements OnModuleInit {
         COUNT(*) FILTER (WHERE m."kind" IN ('OPENING', 'PURCHASE')) AS purchase_entries,
         SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind"::text IN (${Prisma.join([...LOSS_KINDS])})) AS loss_value,
         COUNT(*) FILTER (WHERE m."kind"::text IN (${Prisma.join([...LOSS_KINDS])})) AS loss_entries,
-        SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind" = 'CONSUMPTION' AND p."usage" = 'RETAIL') AS retail_value,
-        COUNT(*) FILTER (WHERE m."kind" = 'CONSUMPTION' AND p."usage" = 'RETAIL') AS retail_entries
+        SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind" = 'SALE' OR (m."kind" = 'CONSUMPTION' AND p."usage" = 'RETAIL')) AS retail_value,
+        COUNT(*) FILTER (WHERE m."kind" = 'SALE' OR (m."kind" = 'CONSUMPTION' AND p."usage" = 'RETAIL')) AS retail_entries
       FROM "inventory_movements" m JOIN "inventory_products" p ON p."id" = m."productId"
       WHERE m."salonId" = ${salonId} AND m."recordedAt" >= ${start} AND m."recordedAt" < ${end}
     `);
@@ -1131,12 +1205,11 @@ export class ServiceUsageService implements OnModuleInit {
         unit: InventoryUnit;
       }>
     >(Prisma.sql`
-      SELECT DISTINCT ON (p."id", m."batchNumber", m."expiryDate")
-        p."id" AS "productId", p."name", m."batchNumber", m."expiryDate", p."stockOnHand", p."unit"
-      FROM "inventory_movements" m JOIN "inventory_products" p ON p."id" = m."productId"
-      WHERE m."salonId" = ${salonId} AND m."expiryDate" IS NOT NULL AND m."expiryDate" < ${soon}
-        AND m."kind" IN ('OPENING', 'PURCHASE') AND p."isActive" = true AND p."stockOnHand" > 0
-      ORDER BY p."id", m."batchNumber", m."expiryDate"
+      SELECT DISTINCT ON (p."id", b."batchNumber", b."useBy")
+        p."id" AS "productId", p."name", b."batchNumber", b."useBy" AS "expiryDate", p."stockOnHand", p."unit"
+      FROM "inventory_batches" b JOIN "inventory_products" p ON p."id" = b."productId"
+      WHERE b."salonId" = ${salonId} AND b."useBy" < ${soon} AND b."remaining" > 0 AND p."isActive" = true
+      ORDER BY p."id", b."batchNumber", b."useBy"
       LIMIT 50
     `);
 

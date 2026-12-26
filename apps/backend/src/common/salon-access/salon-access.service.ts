@@ -1,9 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   BookingErrorCode,
+  InventorySuiteErrorCode,
   QueueErrorCode,
   Role,
   SalonStatus,
+  type InventoryBranchDto,
+  type InventoryRole,
 } from '@barbercue/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppException } from '../exceptions/app.exception';
@@ -77,7 +80,22 @@ export class SalonAccessService {
   async assertOwnerOrAdminAccess(
     userId: string,
     salonId: string,
-  ): Promise<SalonAccessActor> {
+  ): Promise<SalonAccessActor>;
+  /** `managers`: inventory routes that a manager on this salon's roster may use as well. */
+  async assertOwnerOrAdminAccess(
+    userId: string,
+    salonId: string,
+    options: { managers: true },
+  ): Promise<SalonAccessActor | 'MANAGER'>;
+  async assertOwnerOrAdminAccess(
+    userId: string,
+    salonId: string,
+    options?: { managers: true },
+  ): Promise<SalonAccessActor | 'MANAGER'> {
+    if (options?.managers && (await this.isInventoryManager(userId, salonId))) {
+      await assertSubscriptionOpen(this.prisma, salonId);
+      return 'MANAGER';
+    }
     const ownerMembership = await this.prisma.userRole.findFirst({
       where: { userId, salonId, role: Role.SALON_OWNER },
     });
@@ -91,6 +109,94 @@ export class SalonAccessService {
       if (!(err instanceof AppException) || err.code !== QueueErrorCode.SALON_ACCESS_DENIED) throw err;
       return this.assertGlobalCoFounderAccess(userId, salonId);
     }
+  }
+
+  /**
+   * Unified inventory: the owner, a delegated admin, or a manager on this salon's roster whose
+   * access is intact. OWNER level leaves managers out (approvals, unknown costs, alert settings).
+   * A barber is never let in here; recording products for their own visit has its own check.
+   */
+  async assertInventoryAccess(
+    userId: string,
+    salonId: string,
+    level: 'OPERATE' | 'OWNER' = 'OPERATE',
+  ): Promise<InventoryRole> {
+    const actor = await this.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
+    if (actor === 'MANAGER' && level === 'OWNER')
+      throw new AppException(
+        InventorySuiteErrorCode.OWNER_ONLY,
+        'Only the shop owner can do this.',
+        HttpStatus.FORBIDDEN,
+      );
+    return actor === 'OWNER' || actor === 'MANAGER' ? actor : 'ADMIN';
+  }
+
+  /** On the roster as MANAGER with access intact, and not also this salon's owner. */
+  private async isInventoryManager(
+    userId: string,
+    salonId: string,
+  ): Promise<boolean> {
+    const manager = await this.prisma.salonStaff.findFirst({
+      where: { userId, salonId, roleInSalon: 'MANAGER', accessRevokedAt: null },
+      select: { id: true },
+    });
+    if (!manager) return false;
+    const roles = await this.prisma.userRole.findMany({
+      where: {
+        userId,
+        salonId,
+        role: { in: [Role.SALON_STAFF, Role.SALON_OWNER] },
+      },
+      select: { role: true },
+    });
+    return (
+      roles.length > 0 &&
+      !roles.some((r) => (r.role as Role) === Role.SALON_OWNER)
+    );
+  }
+
+  /** Every branch whose inventory this person may open, or just `salonId` when given. */
+  async inventoryBranches(
+    userId: string,
+    salonId?: string,
+  ): Promise<InventoryBranchDto[]> {
+    if (salonId) {
+      const role = await this.assertInventoryAccess(userId, salonId);
+      const s = await this.prisma.salon.findUniqueOrThrow({
+        where: { id: salonId },
+        select: { id: true, name: true, currency: true },
+      });
+      return [{ ...s, role }];
+    }
+    const memberships = await this.prisma.userRole.findMany({
+      where: {
+        userId,
+        salonId: { not: null },
+        role: { in: [Role.SALON_OWNER, Role.SALON_STAFF] },
+      },
+      select: {
+        salonId: true,
+        salon: { select: { id: true, name: true, currency: true } },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+    const seen = new Map(memberships.map((m) => [m.salonId, m.salon]));
+    const out: InventoryBranchDto[] = [];
+    for (const salon of seen.values()) {
+      if (!salon) continue;
+      try {
+        out.push({
+          ...salon,
+          role: await this.assertInventoryAccess(userId, salon.id),
+        });
+      } catch (error) {
+        // A branch they only serve customers at, or whose subscription has ended, is left out.
+        if (!(error instanceof AppException)) throw error;
+      }
+    }
+    return out;
   }
 
   /**

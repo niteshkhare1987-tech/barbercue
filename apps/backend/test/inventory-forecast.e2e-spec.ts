@@ -233,7 +233,8 @@ maybe('Inventory predictions (authenticated disposable PostgreSQL)', () => {
   });
 
   it('flags a batch that expires before it can be used, and lets the owner dismiss it', async () => {
-    // 100 ml expiring in 3 days arrives on top: at 25 ml/day the older 525 ml goes first.
+    // 100 ml expiring in 3 days arrives on top. Stock leaves by first expiry (it used to be assumed
+    // that the older delivery goes first), so about 75 ml is used in time and the rest is at risk.
     await movement('PURCHASE', 100, 0, {
       unitCost: 2,
       batchNumber: 'B-77',
@@ -243,8 +244,10 @@ maybe('Inventory predictions (authenticated disposable PostgreSQL)', () => {
     expect(p.body.products[0].expiry[0]).toMatchObject({
       batchNumber: 'B-77',
       remaining: 100,
-      atRisk: 100,
     });
+    const { atRisk } = p.body.products[0].expiry[0];
+    expect(atRisk).toBeGreaterThan(20);
+    expect(atRisk).toBeLessThan(30);
     expect(p.body.summary.expiringAtRisk).toBe(1);
     await api('post', `${inv()}/alerts/run`, tok.owner).expect(200);
     const withAlert = await api(

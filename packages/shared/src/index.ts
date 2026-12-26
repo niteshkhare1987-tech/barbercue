@@ -31,6 +31,7 @@ export * from './commerce-extras';
 export * from './finance';
 export * from './service-usage';
 export * from './inventory-forecast';
+export * from './inventory-suite';
 export * from './inventory';
 export * from './offers';
 export * from './employee-voice';

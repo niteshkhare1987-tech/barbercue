@@ -46,10 +46,11 @@ export const ProductVerificationStatus = {
 export type ProductVerificationStatus =
   (typeof ProductVerificationStatus)[keyof typeof ProductVerificationStatus];
 
-/** Which shelf a salon's stock sits on: used on customers' services, or sold to customers. */
+/** Which shelf a salon's stock sits on: used on customers' services, sold to customers, or both. */
 export const StockUsage = {
   PROFESSIONAL: "PROFESSIONAL",
   RETAIL: "RETAIL",
+  BOTH: "BOTH",
 } as const;
 export type StockUsage = (typeof StockUsage)[keyof typeof StockUsage];
 
@@ -329,6 +330,7 @@ const UNIT_ALIASES: Record<string, InventoryUnit> = {
   ml: "MILLILITER", milliliter: "MILLILITER", millilitre: "MILLILITER",
   l: "LITER", ltr: "LITER", liter: "LITER", litre: "LITER",
   pack: "PACK", box: "BOX",
+  bottle: "BOTTLE", bottles: "BOTTLE", tube: "TUBE", tubes: "TUBE", kit: "KIT", kits: "KIT",
 };
 
 /**

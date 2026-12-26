@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { COUNTED_INVENTORY_UNITS } from '@barbercue/shared';
 import {
   CatalogErrorCode,
   normalizeBarcode,
@@ -221,7 +222,7 @@ export class OwnerCatalogService {
             name: catalog.name.slice(0, 120),
             normalizedName: normalizeProductName(catalog.name).slice(0, 120),
             unit,
-            ...(['EACH', 'PACK', 'BOX'].includes(unit) &&
+            ...(COUNTED_INVENTORY_UNITS.includes(unit) &&
             catalog.packSize?.greaterThan(0) &&
             catalog.packUnit &&
             ['GRAM', 'KILOGRAM', 'MILLILITER', 'LITER'].includes(

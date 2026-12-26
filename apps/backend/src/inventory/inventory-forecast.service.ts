@@ -15,7 +15,6 @@ import {
   addDays,
   convertToStockUnit,
   daysBetween,
-  estimateBatches,
   expiryRisks,
   forecastProduct,
   type ForecastSettingsInput,
@@ -62,6 +61,9 @@ const UNIT_SHORT: Record<InventoryUnit, string> = {
   LITER: 'L',
   PACK: 'packs',
   BOX: 'boxes',
+  BOTTLE: 'bottles',
+  TUBE: 'tubes',
+  KIT: 'kits',
   OTHER: 'units',
 };
 const q = (n: number, unit: InventoryUnit) =>
@@ -78,7 +80,7 @@ type DesiredAlert = {
 /**
  * Inventory Phase 3 — Smart Prediction. Builds per-product forecasts from the ledger (daily use in
  * the shop's time zone), upcoming bookings × service recipes, supplier lead times and the shop's
- * assumptions; estimates batch expiry (oldest stock used first); keeps one open alert per stock
+ * assumptions; reads what is left of each batch; keeps one open alert per stock
  * problem and tells the owner once in-app; and produces period analytics. The maths lives in
  * packages/shared (forecastProduct) so it is tested on its own and can be swapped later.
  */
@@ -168,7 +170,9 @@ export class InventoryForecastService implements OnModuleInit {
     userId: string,
     salonId: string,
   ): Promise<InventoryPredictionsDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const [result, alerts, suppliers] = await Promise.all([
       this.compute(salonId),
       this.openAlerts(salonId),
@@ -232,33 +236,30 @@ export class InventoryForecastService implements OnModuleInit {
         products: [],
       };
 
-    const [daily, firsts, receipts] = await Promise.all([
+    const [daily, firsts, batchRows] = await Promise.all([
       this.prisma.$queryRaw<
         Array<{ productId: string; day: string; used: Prisma.Decimal }>
       >(Prisma.sql`
         SELECT "productId", to_char(("recordedAt" AT TIME ZONE ${tz})::date, 'YYYY-MM-DD') AS day,
           SUM(-"quantityDelta") AS used
         FROM "inventory_movements"
-        WHERE "salonId" = ${salonId} AND "kind" = 'CONSUMPTION'
+        WHERE "salonId" = ${salonId} AND "kind" IN ('CONSUMPTION', 'SALE')
           AND "recordedAt" >= ${bounds.start} AND "recordedAt" < ${bounds.end}
         GROUP BY 1, 2`),
       this.prisma.$queryRaw<Array<{ productId: string; first: Date }>>(
         Prisma.sql`SELECT "productId", MIN("recordedAt") AS first FROM "inventory_movements"
           WHERE "salonId" = ${salonId} GROUP BY 1`,
       ),
-      this.prisma.inventoryMovement.findMany({
-        where: {
-          salonId,
-          kind: { in: ['OPENING', 'PURCHASE', 'TRANSFER_IN'] },
-          recordedAt: { gte: new Date(now.getTime() - 400 * 864e5) },
-        },
+      this.prisma.inventoryBatch.findMany({
+        where: { salonId, remaining: { gt: 0 } },
         select: {
           productId: true,
-          quantityDelta: true,
+          remaining: true,
           batchNumber: true,
-          expiryDate: true,
-          recordedAt: true,
+          useBy: true,
+          receivedAt: true,
         },
+        orderBy: [{ useBy: 'asc' }, { receivedAt: 'asc' }],
       }),
     ]);
     const booked = await this.bookedDemand(salonId, products, daily, now);
@@ -276,7 +277,22 @@ export class InventoryForecastService implements OnModuleInit {
       const first = firsts.find((f) => f.productId === p.id)?.first;
       const historyDays = first ? daysBetween(dayString(first, tz), today) : 0;
       const leadTimeDays = p.supplier?.leadTimeDays ?? settings.leadTimeDays;
-      const stock = Number(p.stockOnHand);
+      const batches = batchRows
+        .filter((b) => b.productId === p.id)
+        .map((b) => ({
+          batchNumber: b.batchNumber,
+          expiryDate: b.useBy?.toISOString().slice(0, 10) ?? null,
+          remaining: Number(b.remaining),
+          receivedAt: b.receivedAt.toISOString(),
+        }));
+      // Expired stock cannot be used, so it does not count towards the days left.
+      const stock = Math.max(
+        0,
+        Number(p.stockOnHand) -
+          batches
+            .filter((b) => b.expiryDate !== null && b.expiryDate < today)
+            .reduce((a, b) => a + b.remaining, 0),
+      );
       const demand = booked.get(p.id) ?? 0;
       const f = forecastProduct({
         dailyUse,
@@ -290,17 +306,6 @@ export class InventoryForecastService implements OnModuleInit {
         settings: { ...settings, leadTimeDays },
         today,
       });
-      const batches = estimateBatches(
-        stock,
-        receipts
-          .filter((r) => r.productId === p.id)
-          .map((r) => ({
-            quantity: Number(r.quantityDelta),
-            batchNumber: r.batchNumber,
-            expiryDate: r.expiryDate?.toISOString().slice(0, 10) ?? null,
-            receivedAt: r.recordedAt.toISOString(),
-          })),
-      );
       const { method: _method, ...forecast } = f;
       void _method;
       return {
@@ -313,7 +318,18 @@ export class InventoryForecastService implements OnModuleInit {
         stockOnHand: p.stockOnHand.toFixed(3),
         leadTimeDays,
         bookedDemand14Days: Math.round(demand * 1000) / 1000,
-        expiry: expiryRisks(batches, f.dailyRate, today, EXPIRY_HORIZON_DAYS),
+        // Expired batches are never used, so they do not delay the ones after them.
+        expiry: [true, false].flatMap((expired) =>
+          expiryRisks(
+            batches.filter(
+              (b) =>
+                (b.expiryDate !== null && b.expiryDate < today) === expired,
+            ),
+            f.dailyRate,
+            today,
+            EXPIRY_HORIZON_DAYS,
+          ),
+        ),
       };
     });
     out.sort(
@@ -391,7 +407,7 @@ export class InventoryForecastService implements OnModuleInit {
       const candidates = products.filter(
         (p) =>
           p.categoryId === rule.inventoryCategoryId &&
-          p.usage === 'PROFESSIONAL',
+          p.usage !== 'RETAIL',
       );
       const product =
         candidates.find((p) => p.id === rule.defaultProductId) ??
@@ -647,7 +663,9 @@ export class InventoryForecastService implements OnModuleInit {
     salonId: string,
     query: InventoryAnalyticsQuery,
   ): Promise<InventoryAnalyticsDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
       select: { timezone: true, currency: true },
@@ -668,10 +686,10 @@ export class InventoryForecastService implements OnModuleInit {
     const sums = Prisma.sql`
       SUM(m."quantityDelta") FILTER (WHERE m."kind" IN ('OPENING', 'PURCHASE')) AS rq,
       SUM(m."quantityDelta" * m."unitCost") FILTER (WHERE m."kind" IN ('OPENING', 'PURCHASE')) AS rv,
-      SUM(-m."quantityDelta") FILTER (WHERE m."kind" = 'CONSUMPTION') AS uq,
-      SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind" = 'CONSUMPTION') AS uv,
-      SUM(-m."quantityDelta") FILTER (WHERE m."kind" IN ('DAMAGE', 'EXPIRY', 'WASTAGE')) AS lq,
-      SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind" IN ('DAMAGE', 'EXPIRY', 'WASTAGE')) AS lv`;
+      SUM(-m."quantityDelta") FILTER (WHERE m."kind" IN ('CONSUMPTION', 'SALE')) AS uq,
+      SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind" IN ('CONSUMPTION', 'SALE')) AS uv,
+      SUM(-m."quantityDelta") FILTER (WHERE m."kind" IN ('DAMAGE', 'EXPIRY', 'WASTAGE', 'LOST')) AS lq,
+      SUM(-m."quantityDelta" * m."averageUnitCostAfter") FILTER (WHERE m."kind" IN ('DAMAGE', 'EXPIRY', 'WASTAGE', 'LOST')) AS lv`;
     type Sums = {
       rq: Prisma.Decimal | null;
       rv: Prisma.Decimal | null;

@@ -55,7 +55,13 @@ const CATALOG = `${ROOT}/${CATALOG_PATHS.catalog}`;
  * between the professional and retail shelves. Owner/admin only, like the rest of inventory.
  */
 @Controller()
-@Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+@Roles(
+  Role.SALON_OWNER,
+  Role.PLATFORM_ADMIN,
+  Role.CO_FOUNDER,
+  // Managers only; the service checks the roster role.
+  Role.SALON_STAFF,
+)
 export class ProductCatalogController {
   constructor(
     private readonly catalog: ProductCatalogService,
@@ -96,7 +102,9 @@ export class ProductCatalogController {
     @Param('salonId', ParseUUIDPipe) salonId: string,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<{ url: string }> {
-    await this.salonAccess.assertOwnerOrAdminAccess(user.id, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(user.id, salonId, {
+      managers: true,
+    });
     if (!file?.buffer?.length)
       throw new AppException(
         'PHOTO_REQUIRED',

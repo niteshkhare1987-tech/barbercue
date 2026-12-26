@@ -1,7 +1,14 @@
 import { Prisma } from '@prisma/client';
 
 /** Units counted as whole items — only these can be sold one-by-one in the shop. */
-export const SELLABLE_UNITS = ['EACH', 'PACK', 'BOX'] as const;
+export const SELLABLE_UNITS = [
+  'EACH',
+  'PACK',
+  'BOX',
+  'BOTTLE',
+  'TUBE',
+  'KIT',
+] as const;
 
 type Db =
   | Prisma.TransactionClient
@@ -10,6 +17,7 @@ type Db =
 /**
  * Units of each inventory product held by open shop orders. A PLACED order only holds stock until
  * its accept-by time; accepted / preparing / ready orders hold it until collected or cancelled.
+ * Units past their use-by date are held back too: expired stock is never offered to a customer.
  */
 export async function reservedUnits(
   db: Db,
@@ -25,7 +33,17 @@ export async function reservedUnits(
       AND (o."status" IN ('ACCEPTED', 'PREPARING', 'READY_FOR_PICKUP')
            OR (o."status" = 'PLACED' AND o."acceptBy" > now()))
     GROUP BY i."inventoryProductId"`);
-  return new Map(rows.map((r) => [r.id, Number(r.qty)]));
+  const held = new Map(rows.map((r) => [r.id, Number(r.qty)]));
+  const expired = await db.$queryRaw<
+    Array<{ id: string; qty: Prisma.Decimal }>
+  >(Prisma.sql`
+    SELECT "productId" AS "id", SUM("remaining") AS "qty" FROM "inventory_batches"
+    WHERE "productId" IN (${Prisma.join(inventoryProductIds)}) AND "remaining" > 0
+      AND "useBy" < "fastque_inventory_today"("salonId")
+    GROUP BY 1`);
+  for (const r of expired)
+    held.set(r.id, (held.get(r.id) ?? 0) + Math.ceil(Number(r.qty)));
+  return held;
 }
 
 /** Whole units a customer can still order: stock on hand minus open orders, never below zero. */

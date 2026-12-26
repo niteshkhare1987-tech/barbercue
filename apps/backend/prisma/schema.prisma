@@ -307,6 +307,9 @@ enum InventoryUnit {
   PACK
   BOX
   OTHER
+  BOTTLE
+  TUBE
+  KIT
 }
 
 enum InventoryMovementKind {
@@ -320,11 +323,15 @@ enum InventoryMovementKind {
   WASTAGE
   TRANSFER_OUT
   TRANSFER_IN
+  SALE
+  CUSTOMER_RETURN
+  LOST
 }
 
 enum StockUsage {
   PROFESSIONAL
   RETAIL
+  BOTH
 }
 
 enum ProductType {
@@ -1576,6 +1583,17 @@ model Salon {
   serviceProductRules      ServiceProductRule[]
   serviceUsages            ServiceUsage[]
   inventorySettings        InventorySettings?
+  // Unified inventory: batches, purchasing, counter sales, counts, approvals, branch transfers.
+  inventoryBatches         InventoryBatch[]
+  inventoryPurchases       InventoryPurchase[]
+  inventoryPayments        InventorySupplierPayment[]
+  inventoryAttachments     InventoryAttachment[]
+  inventoryRetailSales     InventoryRetailSale[]
+  inventoryCounts          InventoryCount[]
+  inventoryApprovals       InventoryApproval[]
+  inventoryTransfersOut    InventoryTransfer[]  @relation("InventoryTransferFrom")
+  inventoryTransfersIn     InventoryTransfer[]  @relation("InventoryTransferTo")
+  serviceRecipeVersions    ServiceRecipeVersion[]
   inventoryAlerts          InventoryAlert[]
   demoWorkspace               OwnerDemoWorkspace?
   onboardingApplication       SalonOnboardingApplication?
@@ -2766,8 +2784,13 @@ model InventorySupplier {
   createdAt      DateTime @default(now()) @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @db.Timestamptz(6)
 
+  gstin          String?  @db.VarChar(15)
+  address        String?  @db.VarChar(300)
+
   products  InventoryProduct[]
   movements InventoryMovement[]
+  purchases InventoryPurchase[]
+  payments  InventorySupplierPayment[]
 
   @@unique([id, salonId])
   @@unique([salonId, normalizedName])
@@ -2787,7 +2810,7 @@ model InventoryProduct {
   sku              String?            @db.VarChar(80)
   unit             InventoryUnit
   stockOnHand      Decimal            @default(0) @db.Decimal(12, 3)
-  averageUnitCost  Decimal            @default(0) @db.Decimal(12, 2)
+  averageUnitCost  Decimal            @default(0) @db.Decimal(14, 4)
   reorderThreshold Decimal            @default(0) @db.Decimal(12, 3)
   isActive         Boolean            @default(true)
   createdAt        DateTime           @default(now()) @db.Timestamptz(6)
@@ -2803,7 +2826,28 @@ model InventoryProduct {
   // Inventory Phase 2: what one counted piece/pack/box contains (1 bottle = 195 ml).
   contentSize          Decimal?       @db.Decimal(12, 3)
   contentUnit          InventoryUnit?
+  // Unified inventory. The salon's own details; a linked catalog product fills the gaps.
+  brand                String?        @db.VarChar(120)
+  imageUrl             String?        @db.VarChar(600)
+  customUnitName       String?        @db.VarChar(30)
+  // Bought by the box, counted by the kit: one purchase unit = unitsPerPurchaseUnit stock units.
+  purchaseUnitName     String?        @db.VarChar(30)
+  unitsPerPurchaseUnit Decimal?       @db.Decimal(12, 3)
+  reorderQuantity      Decimal?       @db.Decimal(12, 3)
+  shelfLifeAfterOpeningDays Int?
+  mrp                  Decimal?       @db.Decimal(12, 2)
+  hsnCode              String?        @db.VarChar(8)
+  gstRatePercent       Decimal?       @db.Decimal(5, 2)
+  discountPercent      Decimal?       @db.Decimal(5, 2)
+  // True while stock is on hand whose purchase cost nobody knows: it is never valued by a guess.
+  costUnknown          Boolean        @default(false)
 
+  batches           InventoryBatch[]
+  purchaseItems     InventoryPurchaseItem[]
+  retailSaleItems   InventoryRetailSaleItem[]
+  countItems        InventoryCountItem[]
+  approvals         InventoryApproval[]
+  transferItemsOut  InventoryTransferItem[]
   movements         InventoryMovement[]
   shopListing       ShopListing?
   shopOrderItems    ShopOrderItem[]
@@ -2835,9 +2879,9 @@ model InventoryMovement {
   actor                User                  @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
   kind                 InventoryMovementKind
   quantityDelta        Decimal               @db.Decimal(12, 3)
-  unitCost             Decimal?              @db.Decimal(12, 2)
+  unitCost             Decimal?              @db.Decimal(14, 4)
   stockAfter           Decimal               @default(0) @db.Decimal(12, 3)
-  averageUnitCostAfter Decimal               @default(0) @db.Decimal(12, 2)
+  averageUnitCostAfter Decimal               @default(0) @db.Decimal(14, 4)
   reason               String?               @db.VarChar(300)
   reference            String?               @db.VarChar(120)
   idempotencyKey       String                @db.VarChar(128)
@@ -2848,6 +2892,16 @@ model InventoryMovement {
   batchNumber          String?               @db.VarChar(60)
   expiryDate           DateTime?             @db.Date
   transferGroupId      String?               @db.Uuid
+  // Unified inventory. costUnknown: received without a known price. batchId: take from / add to this
+  // batch only. reversesMovementId: put stock back into the batches that entry took it from.
+  // sourceType/sourceId: the document behind the entry (purchase, sale, count, transfer...).
+  costUnknown          Boolean               @default(false)
+  manufacturedOn       DateTime?             @db.Date
+  batchId              String?
+  reversesMovementId   String?
+  sourceType           String?               @db.VarChar(30)
+  sourceId             String?
+  batchAllocations     InventoryBatchAllocation[]
   // Inventory Phase 2: the service usage line this entry deducted, or the correction that undid it.
   serviceUsageItem         ServiceUsageItem?     @relation("ServiceUsageMovement")
   serviceUsageReversalItem ServiceUsageItem?     @relation("ServiceUsageReversalMovement")
@@ -2856,6 +2910,7 @@ model InventoryMovement {
   @@index([salonId, recordedAt, id])
   @@index([productId, recordedAt, id])
   @@index([salonId, kind, recordedAt])
+  @@index([salonId, sourceType, sourceId])
   @@map("inventory_movements")
 }
 
@@ -4090,7 +4145,8 @@ model ServiceProductRule {
 
   usageItems ServiceUsageItem[]
 
-  @@unique([serviceId, inventoryCategoryId])
+  // A service may use several products of one category (Gold Facial Kit + Glow Pack).
+  @@unique([serviceId, inventoryCategoryId, defaultProductId])
   @@index([salonId, serviceId])
   @@map("service_product_rules")
 }
@@ -4117,6 +4173,11 @@ model ServiceUsage {
   reversedByUserId String?
   reversedBy       User?              @relation("ServiceUsageReversedBy", fields: [reversedByUserId], references: [id], onDelete: Restrict)
   reversalReason   String?            @db.VarChar(300)
+  // The recipe as it stood when this service was completed.
+  recipeVersionId  String?
+  recipeVersion    ServiceRecipeVersion? @relation(fields: [recipeVersionId], references: [id], onDelete: Restrict)
+  // False when the materials were already used up: the correction did not put stock back.
+  stockRestored    Boolean?
 
   items ServiceUsageItem[]
 
@@ -4147,6 +4208,421 @@ model ServiceUsageItem {
   @@unique([usageId, productId])
   @@index([productId])
   @@map("service_usage_items")
+}
+
+// ---------- Unified inventory: batches, purchasing, sales, counts, approvals, transfers ----------
+// Everything here records WHY stock changed. The change itself is always an InventoryMovement; the
+// batch rows are kept by a database trigger on that ledger, so no writer can forget them.
+
+/// One received lot. sum(remaining) over a product's batches always equals its stockOnHand.
+model InventoryBatch {
+  id               String           @id @default(uuid())
+  salonId          String
+  salon            Salon            @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  productId        String
+  product          InventoryProduct @relation(fields: [productId, salonId], references: [id, salonId], onDelete: Restrict)
+  sourceMovementId String?
+  batchNumber      String?          @db.VarChar(60)
+  manufacturedOn   DateTime?        @db.Date
+  expiryDate       DateTime?        @db.Date
+  openedOn         DateTime?        @db.Date
+  // The earlier of expiryDate and openedOn + shelf life after opening (kept by a trigger).
+  useBy            DateTime?        @db.Date
+  unitCost         Decimal?         @db.Decimal(14, 4)
+  receivedQuantity Decimal          @db.Decimal(12, 3)
+  remaining        Decimal          @db.Decimal(12, 3)
+  receivedAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  allocations InventoryBatchAllocation[]
+
+  @@index([productId, useBy])
+  @@index([salonId, useBy])
+  @@map("inventory_batches")
+}
+
+/// How much one stock entry took from (or put back into) a batch.
+model InventoryBatchAllocation {
+  id         String            @id @default(uuid())
+  movementId String
+  movement   InventoryMovement @relation(fields: [movementId], references: [id], onDelete: Restrict)
+  batchId    String
+  batch      InventoryBatch    @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  quantity   Decimal           @db.Decimal(12, 3)
+  restored   Decimal           @default(0) @db.Decimal(12, 3)
+
+  @@index([movementId])
+  @@index([batchId])
+  @@map("inventory_batch_allocations")
+}
+
+enum InventoryPurchaseStatus {
+  DRAFT
+  ORDERED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+/// A purchase order, or a delivery entered directly from its invoice.
+model InventoryPurchase {
+  id             String                  @id @default(uuid())
+  salonId        String
+  salon          Salon                   @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  supplierId     String?
+  supplier       InventorySupplier?      @relation(fields: [supplierId, salonId], references: [id, salonId], onDelete: Restrict)
+  number         Int
+  status         InventoryPurchaseStatus @default(DRAFT)
+  invoiceNumber  String?                 @db.VarChar(60)
+  invoiceDate    DateTime?               @db.Date
+  expectedOn     DateTime?               @db.Date
+  dueOn          DateTime?               @db.Date
+  // Whether GST is part of what the stock cost (true unless the shop reclaims it).
+  gstInCost      Boolean                 @default(true)
+  discountAmount Decimal                 @default(0) @db.Decimal(12, 2)
+  otherCharges   Decimal                 @default(0) @db.Decimal(12, 2)
+  subtotal       Decimal                 @default(0) @db.Decimal(14, 2)
+  gstAmount      Decimal                 @default(0) @db.Decimal(14, 2)
+  total          Decimal                 @default(0) @db.Decimal(14, 2)
+  notes          String?                 @db.VarChar(500)
+  actorUserId    String
+  idempotencyKey String                  @db.VarChar(128)
+  requestHash    String                  @db.VarChar(64)
+  orderedAt      DateTime?               @db.Timestamptz(6)
+  cancelledAt    DateTime?               @db.Timestamptz(6)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(6)
+
+  items       InventoryPurchaseItem[]
+  receipts    InventoryPurchaseReceipt[]
+  payments    InventorySupplierPayment[]
+  returns     InventoryPurchaseReturn[]
+  attachments InventoryAttachment[]
+
+  @@unique([salonId, number])
+  @@unique([salonId, idempotencyKey])
+  @@index([salonId, status, createdAt])
+  @@index([supplierId])
+  @@map("inventory_purchases")
+}
+
+model InventoryPurchaseItem {
+  id                   String            @id @default(uuid())
+  purchaseId           String
+  purchase             InventoryPurchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  salonId              String
+  productId            String
+  product              InventoryProduct  @relation(fields: [productId, salonId], references: [id, salonId], onDelete: Restrict)
+  // 2 boxes of 6 kits at Rs 600 a box: purchaseQuantity 2, unitsPerPurchaseUnit 6, quantity 12.
+  purchaseUnitName     String?           @db.VarChar(30)
+  purchaseQuantity     Decimal           @db.Decimal(12, 3)
+  unitsPerPurchaseUnit Decimal           @default(1) @db.Decimal(12, 3)
+  quantity             Decimal           @db.Decimal(12, 3)
+  purchaseUnitPrice    Decimal?          @db.Decimal(12, 2)
+  gstRatePercent       Decimal           @default(0) @db.Decimal(5, 2)
+  lineDiscount         Decimal           @default(0) @db.Decimal(12, 2)
+  lineTotal            Decimal           @default(0) @db.Decimal(14, 2)
+  // Cost of one stock unit after discounts, charges and (if chosen) GST; null = not known yet.
+  unitCost             Decimal?          @db.Decimal(14, 4)
+  receivedQuantity     Decimal           @default(0) @db.Decimal(12, 3)
+  returnedQuantity     Decimal           @default(0) @db.Decimal(12, 3)
+  batchNumber          String?           @db.VarChar(60)
+  manufacturedOn       DateTime?         @db.Date
+  expiryDate           DateTime?         @db.Date
+  sortOrder            Int               @default(0)
+
+  @@index([purchaseId])
+  @@index([productId])
+  @@map("inventory_purchase_items")
+}
+
+/// One delivery against a purchase. Its idempotency key makes a repeated tap receive nothing twice.
+model InventoryPurchaseReceipt {
+  id             String            @id @default(uuid())
+  purchaseId     String
+  purchase       InventoryPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  salonId        String
+  lines          Json
+  note           String?           @db.VarChar(300)
+  actorUserId    String
+  idempotencyKey String            @db.VarChar(128)
+  requestHash    String            @db.VarChar(64)
+  receivedAt     DateTime          @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, idempotencyKey])
+  @@index([purchaseId])
+  @@map("inventory_purchase_receipts")
+}
+
+model InventoryPurchaseReturn {
+  id             String            @id @default(uuid())
+  purchaseId     String
+  purchase       InventoryPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  salonId        String
+  lines          Json
+  creditAmount   Decimal           @db.Decimal(14, 2)
+  reason         String            @db.VarChar(300)
+  actorUserId    String
+  idempotencyKey String            @db.VarChar(128)
+  requestHash    String            @db.VarChar(64)
+  returnedAt     DateTime          @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, idempotencyKey])
+  @@index([purchaseId])
+  @@map("inventory_purchase_returns")
+}
+
+model InventorySupplierPayment {
+  id             String             @id @default(uuid())
+  salonId        String
+  salon          Salon              @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  supplierId     String?
+  supplier       InventorySupplier? @relation(fields: [supplierId, salonId], references: [id, salonId], onDelete: Restrict)
+  purchaseId     String
+  purchase       InventoryPurchase  @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  amount         Decimal            @db.Decimal(14, 2)
+  method         String             @db.VarChar(20)
+  reference      String?            @db.VarChar(120)
+  paidOn         DateTime           @db.Date
+  actorUserId    String
+  idempotencyKey String             @db.VarChar(128)
+  requestHash    String             @db.VarChar(64)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, idempotencyKey])
+  @@index([purchaseId])
+  @@map("inventory_supplier_payments")
+}
+
+/// A supplier invoice photo or PDF. The bytes are in private storage, never at a public address.
+model InventoryAttachment {
+  id          String             @id @default(uuid())
+  salonId     String
+  salon       Salon              @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  purchaseId  String
+  purchase    InventoryPurchase  @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  storageKey  String             @db.VarChar(300)
+  fileName    String             @db.VarChar(160)
+  mimeType    String             @db.VarChar(60)
+  sizeBytes   Int
+  actorUserId String
+  createdAt   DateTime           @default(now()) @db.Timestamptz(6)
+
+  @@index([purchaseId])
+  @@map("inventory_attachments")
+}
+
+/// Products sold over the counter. Stock leaves once, when the sale is finalised (saved).
+model InventoryRetailSale {
+  id             String   @id @default(uuid())
+  salonId        String
+  salon          Salon    @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  number         Int
+  queueEntryId   String?
+  staffId        String?
+  customerName   String?  @db.VarChar(120)
+  paymentMethod  String   @db.VarChar(20)
+  total          Decimal  @db.Decimal(14, 2)
+  note           String?  @db.VarChar(300)
+  actorUserId    String
+  idempotencyKey String   @db.VarChar(128)
+  requestHash    String   @db.VarChar(64)
+  soldAt         DateTime @default(now()) @db.Timestamptz(6)
+
+  items   InventoryRetailSaleItem[]
+  returns InventoryRetailReturn[]
+
+  @@unique([salonId, number])
+  @@unique([salonId, idempotencyKey])
+  @@index([salonId, soldAt])
+  @@map("inventory_retail_sales")
+}
+
+model InventoryRetailSaleItem {
+  id               String              @id @default(uuid())
+  saleId           String
+  sale             InventoryRetailSale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  salonId          String
+  productId        String
+  product          InventoryProduct    @relation(fields: [productId, salonId], references: [id, salonId], onDelete: Restrict)
+  quantity         Decimal             @db.Decimal(12, 3)
+  unitPrice        Decimal             @db.Decimal(12, 2)
+  lineTotal        Decimal             @db.Decimal(14, 2)
+  // Average cost when sold; null when the product's cost was not known.
+  unitCost         Decimal?            @db.Decimal(14, 4)
+  returnedQuantity Decimal             @default(0) @db.Decimal(12, 3)
+  movementId       String              @unique
+
+  @@index([saleId])
+  @@index([productId])
+  @@map("inventory_retail_sale_items")
+}
+
+/// A customer's return. restocked is a person's choice per line: nothing goes back on the shelf by itself.
+model InventoryRetailReturn {
+  id             String              @id @default(uuid())
+  saleId         String
+  sale           InventoryRetailSale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  salonId        String
+  lines          Json
+  refundAmount   Decimal             @db.Decimal(14, 2)
+  // Cost of what went back on the shelf, taken off the cost of goods sold.
+  restockedCost  Decimal             @default(0) @db.Decimal(14, 2)
+  reason         String              @db.VarChar(300)
+  actorUserId    String
+  idempotencyKey String              @db.VarChar(128)
+  requestHash    String              @db.VarChar(64)
+  returnedAt     DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, idempotencyKey])
+  @@index([salonId, returnedAt])
+  @@map("inventory_retail_returns")
+}
+
+enum InventoryCountStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  CANCELLED
+}
+
+/// A physical count. Differences become adjustments only when an owner approves it.
+model InventoryCount {
+  id               String               @id @default(uuid())
+  salonId          String
+  salon            Salon                @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  status           InventoryCountStatus @default(DRAFT)
+  note             String?              @db.VarChar(300)
+  createdByUserId  String
+  submittedAt      DateTime?            @db.Timestamptz(6)
+  reviewedByUserId String?
+  reviewedAt       DateTime?            @db.Timestamptz(6)
+  idempotencyKey   String               @db.VarChar(128)
+  requestHash      String               @db.VarChar(64)
+  createdAt        DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(6)
+
+  items InventoryCountItem[]
+
+  @@unique([salonId, idempotencyKey])
+  @@index([salonId, status, createdAt])
+  @@map("inventory_counts")
+}
+
+model InventoryCountItem {
+  id              String           @id @default(uuid())
+  countId         String
+  count           InventoryCount   @relation(fields: [countId], references: [id], onDelete: Cascade)
+  salonId         String
+  productId       String
+  product         InventoryProduct @relation(fields: [productId, salonId], references: [id, salonId], onDelete: Restrict)
+  // What the system said at the moment this product was counted.
+  systemQuantity  Decimal          @db.Decimal(12, 3)
+  countedQuantity Decimal          @db.Decimal(12, 3)
+  reason          String?          @db.VarChar(300)
+  movementId      String?          @unique
+
+  @@unique([countId, productId])
+  @@map("inventory_count_items")
+}
+
+enum InventoryApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A manager's write-off or correction waiting for the owner. Stock has not changed yet.
+model InventoryApproval {
+  id                String                  @id @default(uuid())
+  salonId           String
+  salon             Salon                   @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  productId         String
+  product           InventoryProduct        @relation(fields: [productId, salonId], references: [id, salonId], onDelete: Restrict)
+  kind              InventoryMovementKind
+  quantityDelta     Decimal                 @db.Decimal(12, 3)
+  reason            String                  @db.VarChar(300)
+  batchId           String?
+  status            InventoryApprovalStatus @default(PENDING)
+  requestedByUserId String
+  reviewedByUserId  String?
+  reviewedAt        DateTime?               @db.Timestamptz(6)
+  reviewNote        String?                 @db.VarChar(300)
+  movementId        String?                 @unique
+  idempotencyKey    String                  @db.VarChar(128)
+  requestHash       String                  @db.VarChar(64)
+  createdAt         DateTime                @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, idempotencyKey])
+  @@index([salonId, status, createdAt])
+  @@map("inventory_approvals")
+}
+
+enum InventoryTransferStatus {
+  DISPATCHED
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+/// Stock sent from one branch to another: leaves on dispatch, arrives only when received.
+model InventoryTransfer {
+  id               String                  @id @default(uuid())
+  fromSalonId      String
+  fromSalon        Salon                   @relation("InventoryTransferFrom", fields: [fromSalonId], references: [id], onDelete: Restrict)
+  toSalonId        String
+  toSalon          Salon                   @relation("InventoryTransferTo", fields: [toSalonId], references: [id], onDelete: Restrict)
+  status           InventoryTransferStatus @default(DISPATCHED)
+  note             String?                 @db.VarChar(300)
+  dispatchedBy     String
+  dispatchedAt     DateTime                @default(now()) @db.Timestamptz(6)
+  closedBy         String?
+  closedAt         DateTime?               @db.Timestamptz(6)
+  idempotencyKey   String                  @db.VarChar(128)
+  requestHash      String                  @db.VarChar(64)
+
+  items InventoryTransferItem[]
+
+  @@unique([fromSalonId, idempotencyKey])
+  @@index([toSalonId, status])
+  @@index([fromSalonId, dispatchedAt])
+  @@map("inventory_transfers")
+}
+
+model InventoryTransferItem {
+  id                String            @id @default(uuid())
+  transferId        String
+  transfer          InventoryTransfer @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  fromSalonId       String
+  productId         String
+  product           InventoryProduct  @relation(fields: [productId, fromSalonId], references: [id, salonId], onDelete: Restrict)
+  toProductId       String?
+  quantity          Decimal           @db.Decimal(12, 3)
+  receivedQuantity  Decimal           @default(0) @db.Decimal(12, 3)
+  returnedQuantity  Decimal           @default(0) @db.Decimal(12, 3)
+  unitCost          Decimal?          @db.Decimal(14, 4)
+  discrepancyReason String?           @db.VarChar(300)
+  outMovementId     String            @unique
+
+  @@index([transferId])
+  @@map("inventory_transfer_items")
+}
+
+/// A service's recipe at one point in time. Completed services keep pointing at the one they used.
+model ServiceRecipeVersion {
+  id              String   @id @default(uuid())
+  salonId         String
+  salon           Salon    @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  serviceId       String
+  version         Int
+  lines           Json
+  createdByUserId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  usages ServiceUsage[]
+
+  @@unique([serviceId, version])
+  @@index([salonId])
+  @@map("service_recipe_versions")
 }
 
 // ---------- Inventory Phase 3: predictions and alerts ----------

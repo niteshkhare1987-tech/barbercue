@@ -3,7 +3,9 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   CatalogErrorCode,
+  COUNTED_INVENTORY_UNITS,
   InventoryErrorCode,
+  InventorySuiteErrorCode,
   InventoryMovementKind as MovementKind,
   normalizeBarcode,
   ProductDataSource,
@@ -95,7 +97,9 @@ export class ProductCatalogService {
     salonId: string,
     query: CatalogLookupQuery,
   ): Promise<CatalogLookupResultDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const barcode = normalizeBarcode(query.barcode, query.hint);
     if (!barcode.ok)
       throw new AppException(
@@ -214,7 +218,9 @@ export class ProductCatalogService {
     productId: string,
     input: LinkCatalogProductInput,
   ): Promise<InventoryProductDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const catalog = await this.prisma.globalProduct.findUnique({
       where: { id: input.globalProductId },
       select: { id: true, verificationStatus: true },
@@ -288,7 +294,9 @@ export class ProductCatalogService {
     salonId: string,
     input: SubmitCatalogProductInput,
   ): Promise<CatalogProductDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const barcode = normalizeBarcode(input.barcode, input.barcodeHint);
     if (!barcode.ok)
       throw new AppException(
@@ -390,7 +398,9 @@ export class ProductCatalogService {
     movement: InventoryMovementDto;
     created: boolean;
   }> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     if (!idempotencyKey?.trim())
       throw new AppException(
         InventoryErrorCode.IDEMPOTENCY_KEY_REQUIRED,
@@ -468,7 +478,7 @@ export class ProductCatalogService {
               unit: input.unit ?? 'EACH',
               // One counted piece holds one catalog pack (e.g. a 195 ml bottle), so service
               // recipes in ml/g can be taken off stock counted in pieces.
-              ...(['EACH', 'PACK', 'BOX'].includes(input.unit ?? 'EACH') &&
+              ...(COUNTED_INVENTORY_UNITS.includes(input.unit ?? 'EACH') &&
               catalog.packSize?.greaterThan(0) &&
               catalog.packUnit &&
               ['GRAM', 'KILOGRAM', 'MILLILITER', 'LITER', 'EACH'].includes(
@@ -584,7 +594,9 @@ export class ProductCatalogService {
     idempotencyKey: string | undefined,
     input: TransferStockInput,
   ): Promise<{ from: InventoryProductDto; to: InventoryProductDto }> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const key = idempotencyKey?.trim();
     if (!key || key.length > 120)
       throw new AppException(
@@ -605,6 +617,12 @@ export class ProductCatalogService {
       throw new AppException(
         InventoryErrorCode.INVALID_MOVEMENT,
         'Only products linked to the FastQue catalog can move between shelves.',
+        HttpStatus.BAD_REQUEST,
+      );
+    if (source.usage === 'BOTH')
+      throw new AppException(
+        InventoryErrorCode.INVALID_MOVEMENT,
+        'This product is already used for both services and sale, so there is no other shelf to move it to.',
         HttpStatus.BAD_REQUEST,
       );
     const targetUsage =
@@ -674,9 +692,10 @@ export class ProductCatalogService {
                 id: string;
                 stockOnHand: Prisma.Decimal;
                 averageUnitCost: Prisma.Decimal;
+                costUnknown: boolean;
               }>
             >(Prisma.sql`
-              SELECT "id", "stockOnHand", "averageUnitCost" FROM "inventory_products"
+              SELECT "id", "stockOnHand", "averageUnitCost", "costUnknown" FROM "inventory_products"
               WHERE "salonId" = ${salonId} AND "id" IN (${first}, ${second})
               ORDER BY "id" FOR UPDATE
             `);
@@ -708,7 +727,8 @@ export class ProductCatalogService {
                 actorUserId: userId,
                 kind: MovementKind.TRANSFER_IN,
                 quantityDelta: quantity,
-                unitCost: from.averageUnitCost,
+                unitCost: from.costUnknown ? null : from.averageUnitCost,
+                costUnknown: from.costUnknown,
                 reason,
                 transferGroupId: groupId,
                 idempotencyKey: `${key}:in`,
@@ -737,6 +757,15 @@ export class ProductCatalogService {
           },
         );
       } catch (error) {
+        if (
+          error instanceof Error &&
+          error.message.includes('not enough usable stock')
+        )
+          throw new AppException(
+            InventorySuiteErrorCode.EXPIRED_STOCK,
+            'The remaining stock is past its expiry date and cannot be moved.',
+            HttpStatus.CONFLICT,
+          );
         // The same transfer finishing on another request first is still a success.
         if (!(
           error instanceof Prisma.PrismaClientKnownRequestError &&

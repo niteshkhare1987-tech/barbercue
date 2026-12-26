@@ -39,6 +39,7 @@ import {
   isOverlapViolation,
 } from './home-errors';
 import { HomeRoutingService } from './home-routing.service';
+import { usableStock } from '../inventory/suite/inventory-kit';
 
 const STALE_MINUTES = 5;
 const MAX_CODES_PER_HOUR = 6;
@@ -1059,7 +1060,11 @@ export class HomeVisitService {
       )
         continue;
       const qty = new Prisma.Decimal(quantity.toFixed(3));
-      const short = p.stockOnHand.lessThan(qty);
+      // Expired batches do not count: the ledger would refuse them.
+      const usable =
+        (await usableStock(tx, salonId, [productId])).get(productId) ??
+        new Prisma.Decimal(0);
+      const short = usable.lessThan(qty);
       // A short stock count must not block finishing a visit: it is recorded for the owner to correct.
       let movementId: string | null = null;
       if (short)
@@ -1070,7 +1075,7 @@ export class HomeVisitService {
           metadata: {
             productId,
             needed: qty.toString(),
-            onHand: p.stockOnHand.toString(),
+            onHand: usable.toString(),
           },
         });
       else

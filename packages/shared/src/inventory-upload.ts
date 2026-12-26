@@ -68,8 +68,8 @@ export type UploadRowAction = (typeof UploadRowAction)[keyof typeof UploadRowAct
  * no parallel table). STOCK_OUT covers stock leaving for any non-service reason.
  */
 export const INVENTORY_TRANSACTION_TYPES = {
-  STOCK_IN: ["OPENING", "PURCHASE", "TRANSFER_IN"],
-  STOCK_OUT: ["WASTAGE", "TRANSFER_OUT"],
+  STOCK_IN: ["OPENING", "PURCHASE", "TRANSFER_IN", "CUSTOMER_RETURN"],
+  STOCK_OUT: ["WASTAGE", "TRANSFER_OUT", "SALE", "LOST"],
   SERVICE_CONSUMPTION: ["CONSUMPTION"],
   ADJUSTMENT: ["ADJUSTMENT"],
   RETURN: ["RETURN"],
@@ -767,7 +767,7 @@ export interface OwnerCatalogProductDto {
   barcodes: Array<{ code: string; display: string; symbology: string }>;
   imageUrl: string | null;
   /** This salon's own inventory rows for the product (one per shelf), empty when not stocked. */
-  inMyInventory: Array<{ inventoryProductId: string; usage: "PROFESSIONAL" | "RETAIL"; stockOnHand: string }>;
+  inMyInventory: Array<{ inventoryProductId: string; usage: "PROFESSIONAL" | "RETAIL" | "BOTH"; stockOnHand: string }>;
 }
 
 export interface OwnerInventorySummaryDto {

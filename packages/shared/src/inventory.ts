@@ -19,8 +19,20 @@ export const InventoryUnit = {
   PACK: "PACK",
   BOX: "BOX",
   OTHER: "OTHER",
+  BOTTLE: "BOTTLE",
+  TUBE: "TUBE",
+  KIT: "KIT",
 } as const;
 export type InventoryUnit = (typeof InventoryUnit)[keyof typeof InventoryUnit];
+
+/** Units counted one by one, whose contents can be described ("1 bottle = 195 ml"). */
+export const COUNTED_INVENTORY_UNITS: readonly InventoryUnit[] = ["EACH", "PACK", "BOX", "BOTTLE", "TUBE", "KIT", "OTHER"];
+
+/** "120.00", or up to four decimals when one unit costs a fraction of a paisa more or less. */
+export function unitCostText(value: string | number): string {
+  const [whole, part = ""] = Number(value).toFixed(4).split(".");
+  return `${whole}.${part.replace(/0{1,2}$/, "")}`;
+}
 
 export const InventoryMovementKind = {
   OPENING: "OPENING",
@@ -35,6 +47,10 @@ export const InventoryMovementKind = {
   WASTAGE: "WASTAGE",
   TRANSFER_OUT: "TRANSFER_OUT",
   TRANSFER_IN: "TRANSFER_IN",
+  // Unified inventory: sold over the counter, brought back by a customer, or gone missing.
+  SALE: "SALE",
+  CUSTOMER_RETURN: "CUSTOMER_RETURN",
+  LOST: "LOST",
 } as const;
 export type InventoryMovementKind =
   (typeof InventoryMovementKind)[keyof typeof InventoryMovementKind];
@@ -45,6 +61,7 @@ export const INVENTORY_LOSS_KINDS = [
   InventoryMovementKind.DAMAGE,
   InventoryMovementKind.EXPIRY,
   InventoryMovementKind.WASTAGE,
+  InventoryMovementKind.LOST,
 ] as const;
 
 export const InventoryErrorCode = {
@@ -164,6 +181,12 @@ export const createInventoryMovementSchema = z
       value.kind === InventoryMovementKind.TRANSFER_OUT
     ) {
       fail("kind", "Move stock between shelves with the transfer action");
+    }
+    if (
+      value.kind === InventoryMovementKind.SALE ||
+      value.kind === InventoryMovementKind.CUSTOMER_RETURN
+    ) {
+      fail("kind", "Record this as a sale or a customer return");
     }
     if ((INVENTORY_LOSS_KINDS as readonly string[]).includes(value.kind)) {
       if (value.unitCost !== undefined)
@@ -300,7 +323,7 @@ export interface InventoryProductDto {
   updatedAt: string;
   // Inventory Phase 1 — null/defaults for products not linked to the Global Product Master.
   globalProductId?: string | null;
-  usage?: "PROFESSIONAL" | "RETAIL";
+  usage?: "PROFESSIONAL" | "RETAIL" | "BOTH";
   barcode?: string | null;
   imageUrl?: string | null;
   brand?: string | null;
@@ -309,6 +332,17 @@ export interface InventoryProductDto {
   minimumOrderQuantity?: string | null;
   contentSize?: string | null;
   contentUnit?: InventoryUnit | null;
+  // Unified inventory.
+  customUnitName?: string | null;
+  purchaseUnitName?: string | null;
+  unitsPerPurchaseUnit?: string | null;
+  reorderQuantity?: string | null;
+  shelfLifeAfterOpeningDays?: number | null;
+  mrp?: string | null;
+  hsnCode?: string | null;
+  gstRatePercent?: string | null;
+  discountPercent?: string | null;
+  costUnknown?: boolean;
 }
 
 export interface InventoryMovementDto {

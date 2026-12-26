@@ -391,7 +391,7 @@ export interface OwnerSellableProductDto {
   name: string;
   globalProductId: string | null;
   barcode: string | null;
-  usage: "PROFESSIONAL" | "RETAIL";
+  usage: "PROFESSIONAL" | "RETAIL" | "BOTH";
   stockOnHand: string;
   reserved: number;
   sellingPrice: string | null;

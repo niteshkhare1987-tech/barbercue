@@ -44,7 +44,12 @@ export class ServiceUsageController {
   constructor(private readonly usage: ServiceUsageService) {}
 
   @Get(`${ROOT}/${SERVICE_USAGE_PATHS.recipes}`)
-  @Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Roles(
+    Role.SALON_OWNER,
+    Role.PLATFORM_ADMIN,
+    Role.CO_FOUNDER,
+    Role.SALON_STAFF,
+  )
   listRecipes(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId', ParseUUIDPipe) salonId: string,
@@ -53,7 +58,12 @@ export class ServiceUsageController {
   }
 
   @Put(`${ROOT}/${SERVICE_USAGE_PATHS.recipes}/:serviceId`)
-  @Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Roles(
+    Role.SALON_OWNER,
+    Role.PLATFORM_ADMIN,
+    Role.CO_FOUNDER,
+    Role.SALON_STAFF,
+  )
   putRecipe(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId', ParseUUIDPipe) salonId: string,
@@ -65,7 +75,12 @@ export class ServiceUsageController {
   }
 
   @Get(`${ROOT}/${SERVICE_USAGE_PATHS.visits}`)
-  @Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Roles(
+    Role.SALON_OWNER,
+    Role.PLATFORM_ADMIN,
+    Role.CO_FOUNDER,
+    Role.SALON_STAFF,
+  )
   listVisits(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId', ParseUUIDPipe) salonId: string,
@@ -91,7 +106,12 @@ export class ServiceUsageController {
   }
 
   @Get(`${ROOT}/${SERVICE_USAGE_PATHS.dashboard}`)
-  @Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Roles(
+    Role.SALON_OWNER,
+    Role.PLATFORM_ADMIN,
+    Role.CO_FOUNDER,
+    Role.SALON_STAFF,
+  )
   dashboard(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId', ParseUUIDPipe) salonId: string,
