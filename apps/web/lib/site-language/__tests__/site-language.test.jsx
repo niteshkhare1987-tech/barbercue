@@ -3,6 +3,7 @@ import { createTranslator } from '../translate';
 import { startPageTranslator } from '../page-translator';
 import site from '../hi-site.json';
 import workspace from '../hi-workspace.json';
+import { FIELD_NOTICE_POINTS } from '@barbercue/shared';
 
 const words = {
   'Book now': 'अभी बुक करें',
@@ -136,4 +137,13 @@ describe('page', () => {
       await new Promise((r) => setTimeout(r, 50));
     }
   });
+});
+
+it('field staff can read every point of the location notice in Hindi and Hinglish before they agree', () => {
+  for (const language of ['HI', 'HINGLISH']) {
+    const say = createTranslator([site, workspace], language);
+    for (const text of [...FIELD_NOTICE_POINTS, 'I understand and agree', 'Your working hours: 07:00 to 21:00, Mon, Tue. Location history is deleted after 90 days.']) {
+      expect([text, say(text) ?? text]).not.toEqual([text, text]);
+    }
+  }
 });
