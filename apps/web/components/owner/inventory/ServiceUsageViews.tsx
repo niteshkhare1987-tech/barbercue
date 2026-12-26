@@ -24,7 +24,7 @@ import { useShopTimeZone } from "../OwnerShell";
 import { setVisibleInterval } from "../../../lib/visible-interval";
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message || fallback : fallback);
-const RECIPE_UNITS: readonly InventoryUnit[] = ["MILLILITER", "LITER", "GRAM", "KILOGRAM", "EACH", "PACK", "BOX"];
+const RECIPE_UNITS: readonly InventoryUnit[] = ["MILLILITER", "LITER", "GRAM", "KILOGRAM", "EACH", "PACK", "BOX", "BOTTLE", "TUBE", "KIT"];
 
 /** Loads one JSON resource; `reload` fetches it again. */
 function useResource<T>(path: string) {

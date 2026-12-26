@@ -185,6 +185,8 @@ export interface Entry {
   transferGroupId?: string | null;
   sourceType?: string;
   sourceId?: string;
+  /** Content hash, for entries whose key comes straight from a request. */
+  requestHash?: string;
 }
 
 /** The only way this folder changes stock: one append-only ledger entry; the database does the rest. */
@@ -210,7 +212,7 @@ export function postEntry(tx: Tx, e: Entry) {
       sourceType: e.sourceType ?? null,
       sourceId: e.sourceId ?? null,
       idempotencyKey: e.key,
-      requestHash: hashOf(e.key),
+      requestHash: e.requestHash ?? hashOf(e.key),
     },
   });
 }

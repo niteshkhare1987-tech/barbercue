@@ -13,6 +13,14 @@ import { ProductCatalogController } from './product-catalog.controller';
 import { ProductCatalogService } from './product-catalog.service';
 import { ServiceUsageController } from './service-usage.controller';
 import { ServiceUsageService } from './service-usage.service';
+import { InventoryOperationsService } from './suite/inventory-operations.service';
+import { InventoryOverviewService } from './suite/inventory-overview.service';
+import { InventoryPlanningService } from './suite/inventory-planning.service';
+import { InventoryProductsService } from './suite/inventory-products.service';
+import { InventoryPurchasesService } from './suite/inventory-purchases.service';
+import { InventoryReportsService } from './suite/inventory-reports.service';
+import { InventorySuiteController } from './suite/inventory-suite.controller';
+import { InvoiceOcrService } from './suite/ocr.service';
 import {
   InventoryUploadController,
   OwnerCatalogController,
@@ -24,6 +32,8 @@ import { OwnerCatalogService } from './upload/owner-catalog.service';
   // AssignmentReleaseModule provides the shared ServiceCompletedHook (Phase 2 auto-deduction).
   imports: [StorageModule, AssignmentReleaseModule, NotificationsModule],
   controllers: [
+    // First: its fixed paths must win over the older :productId routes.
+    InventorySuiteController,
     InventoryController,
     ProductCatalogController,
     AdminInventoryController,
@@ -41,6 +51,13 @@ import { OwnerCatalogService } from './upload/owner-catalog.service';
     InventoryForecastService,
     InventoryUploadService,
     OwnerCatalogService,
+    InventoryOverviewService,
+    InventoryPlanningService,
+    InventoryProductsService,
+    InventoryPurchasesService,
+    InventoryOperationsService,
+    InventoryReportsService,
+    InvoiceOcrService,
   ],
 })
 export class InventoryModule {}

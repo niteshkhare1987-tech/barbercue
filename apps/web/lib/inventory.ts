@@ -26,10 +26,13 @@ export const UNIT_OPTIONS: ReadonlyArray<{ value: Unit; label: string }> = [
   { value: "LITER", label: "Litres (L)" },
   { value: "PACK", label: "Packs" },
   { value: "BOX", label: "Boxes" },
+  { value: "BOTTLE", label: "Bottles" },
+  { value: "TUBE", label: "Tubes" },
+  { value: "KIT", label: "Kits" },
   { value: "OTHER", label: "Other" },
 ];
 
-const UNIT_SHORT: Record<string, string> = { EACH: "pcs", GRAM: "g", KILOGRAM: "kg", MILLILITER: "ml", LITER: "L", PACK: "packs", BOX: "boxes", OTHER: "units" };
+const UNIT_SHORT: Record<string, string> = { EACH: "pcs", GRAM: "g", KILOGRAM: "kg", MILLILITER: "ml", LITER: "L", PACK: "packs", BOX: "boxes", BOTTLE: "bottles", TUBE: "tubes", KIT: "kits", OTHER: "units" };
 
 export function unitShort(unit: string): string {
   return UNIT_SHORT[unit] ?? unit;
@@ -48,6 +51,9 @@ export const KIND_LABEL: Record<string, string> = {
   DAMAGE: "Damaged",
   EXPIRY: "Expired",
   WASTAGE: "Wasted",
+  LOST: "Lost",
+  SALE: "Sold",
+  CUSTOMER_RETURN: "Customer return",
   TRANSFER_OUT: "Moved to other shelf",
   TRANSFER_IN: "Moved from other shelf",
 };
@@ -253,7 +259,7 @@ export interface ProductForm {
 export const EMPTY_PRODUCT: ProductForm = { name: "", sku: "", unit: "EACH", categoryId: "", supplierId: "", reorderThreshold: "", isActive: true, contentSize: "", contentUnit: "" };
 
 /** Stock counted in these units can say what one counted unit contains. */
-export const COUNTED_UNITS: readonly string[] = ["EACH", "PACK", "BOX"];
+export const COUNTED_UNITS: readonly string[] = ["EACH", "PACK", "BOX", "BOTTLE", "TUBE", "KIT"];
 
 export type ProductErrors = Partial<Record<keyof ProductForm, string>>;
 

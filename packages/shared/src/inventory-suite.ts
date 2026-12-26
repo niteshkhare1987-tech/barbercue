@@ -22,7 +22,6 @@ export const INVENTORY_SUITE_PATHS = {
   batches: "batches",
   quickAdd: "quick-add",
   duplicates: "duplicates",
-  productImage: "product-image",
   importPreview: "stock-import/preview",
   importCommit: "stock-import/commit",
   invoiceDraft: "invoice-draft",
@@ -243,7 +242,7 @@ export interface InventoryProductDetailDto {
   batches: InventoryBatchDto[];
   recent: ActivityDto[];
   recipes: { serviceId: string; serviceName: string; quantity: string; unit: InventoryUnit; autoDeduct: boolean }[];
-  lastPurchase: { purchaseId: string; supplierName: string | null; invoiceNumber: string | null; on: string; unitCost: string | null } | null;
+  lastPurchase: { /** Null when it came in as a single stock entry. */ purchaseId: string | null; supplierName: string | null; invoiceNumber: string | null; on: string; unitCost: string | null } | null;
   onOrder: string;
   branchStock: { salonId: string; salonName: string; productId: string; stockOnHand: string }[];
   pendingApprovals: number;
@@ -746,6 +745,8 @@ export interface RetailSaleDto {
   refunded: string;
   items: { id: string; productId: string; productName: string; unit: InventoryUnit; customUnitName: string | null; quantity: string; returnedQuantity: string; unitPrice: string; lineTotal: string }[];
 }
+export const salesQuerySchema = z.object(page).strict();
+export type SalesQuery = z.infer<typeof salesQuerySchema>;
 export interface RetailSalePageDto { items: RetailSaleDto[]; hasMore: boolean }
 
 // ---------- Counts ----------
@@ -791,6 +792,16 @@ export interface BranchTransferDto {
   items: { id: string; productName: string; unit: InventoryUnit; customUnitName: string | null; quantity: string; receivedQuantity: string; discrepancyReason: string | null }[];
 }
 
+/** Units and movement kinds in both languages, for the app and the exported files. */
+export const INVENTORY_WORDS: Record<string, { en: string; hi: string }> = {
+  EACH: { en: "pcs", hi: "नग" }, GRAM: { en: "g", hi: "ग्राम" }, KILOGRAM: { en: "kg", hi: "किलो" }, MILLILITER: { en: "ml", hi: "मिली" }, LITER: { en: "L", hi: "लीटर" },
+  PACK: { en: "packs", hi: "पैक" }, BOX: { en: "boxes", hi: "डिब्बे" }, BOTTLE: { en: "bottles", hi: "बोतलें" }, TUBE: { en: "tubes", hi: "ट्यूब" }, KIT: { en: "kits", hi: "किट" }, OTHER: { en: "units", hi: "इकाई" },
+  OPENING: { en: "Opening stock", hi: "शुरुआती स्टॉक" }, PURCHASE: { en: "Purchase", hi: "ख़रीद" }, CONSUMPTION: { en: "Used", hi: "इस्तेमाल" }, SALE: { en: "Sold", hi: "बिक्री" }, CUSTOMER_RETURN: { en: "Customer return", hi: "ग्राहक की वापसी" },
+  ADJUSTMENT: { en: "Correction", hi: "सुधार" }, RETURN: { en: "Returned to supplier", hi: "सप्लायर को वापस" }, DAMAGE: { en: "Damaged", hi: "टूटा-फूटा" }, EXPIRY: { en: "Expired", hi: "एक्सपायर" }, WASTAGE: { en: "Wasted", hi: "बर्बाद" }, LOST: { en: "Lost", hi: "गुम" },
+  TRANSFER_OUT: { en: "Sent out", hi: "भेजा" }, TRANSFER_IN: { en: "Received in", hi: "मिला" }, TRANSFER_SHORT: { en: "Missing in transfer", hi: "ट्रांसफ़र में कम" }, COUNT: { en: "Stock count", hi: "स्टॉक गिनती" },
+};
+export const inventoryWord = (code: string, lang: "en" | "hi" = "en"): string => INVENTORY_WORDS[code]?.[lang] ?? code;
+
 // ---------- Replenishment, capacity, reports ----------
 
 export interface ServiceCapacityDto { serviceId: string; serviceName: string; /** Null when a recipe line has no usual product or cannot be converted. */ possible: number | null; limitedBy: string | null; bookedNext14Days: number }
@@ -802,7 +813,7 @@ export const inventoryReportQuerySchema = z.object({ salonId: key.optional(), fr
 export type InventoryReportQuery = z.infer<typeof inventoryReportQuerySchema>;
 export const inventoryExportQuerySchema = z.object({ salonId: key.optional(), from: day.optional(), to: day.optional(), format: z.enum(["xlsx", "pdf"]), language: z.enum(["en", "hi"]).default("en") }).strict();
 export type InventoryExportQuery = z.infer<typeof inventoryExportQuerySchema>;
-export interface ReportColumn { key: string; label: string; labelHi: string; type: "text" | "number" | "money" | "percent" | "date" }
+export interface ReportColumn { key: string; label: string; labelHi: string; /** code: a unit or movement kind, worded with inventoryWord(). */ type: "text" | "number" | "money" | "percent" | "date" | "code" }
 export interface InventoryTableReportDto {
   key: InventoryReportKey;
   from: string;
