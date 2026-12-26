@@ -3,6 +3,8 @@ import OwnerShopScreen from '../screens/owner/OwnerShopScreen';
 import OwnerCustomersScreen from '../screens/owner/OwnerCustomersScreen';
 import OwnerCustomerDetailScreen from '../screens/owner/OwnerCustomerDetailScreen';
 import OwnerInventoryScreen from '../screens/owner/OwnerInventoryScreen';
+import OwnerInventoryPageScreen from '../screens/owner/OwnerInventoryPageScreen';
+import type { InventoryPageParams, OwnerInventoryParams } from './inventory-pages';
 import OwnerBusinessScreen from '../screens/owner/OwnerBusinessScreen';
 import OwnerSettingsScreen from '../screens/owner/OwnerSettingsScreen';
 import OwnerQrPosterScreen from '../screens/owner/OwnerQrPosterScreen';
@@ -25,7 +27,9 @@ export type OwnerShopStackParamList = {
   OwnerCustomers: undefined;
   OwnerCustomerDetail: { customerId: string };
   /** lowStock: opened from the Dashboard's low-stock alert, so list only those products. */
-  OwnerInventory: { lowStock?: true } | undefined;
+  OwnerInventory: OwnerInventoryParams;
+  /** Everything behind the inventory's three tabs. */
+  OwnerInventoryPage: InventoryPageParams;
   OwnerBusiness: { initialPanel?: 'analytics' | 'insights' | 'report' | 'sources' | 'team' | 'schedule' | 'subscription' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification'; openInvoiceId?: string } | undefined;
   OwnerSettings: undefined;
   OwnerQrPoster: undefined;
@@ -49,7 +53,8 @@ export default function OwnerShopStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, headerStyle: { backgroundColor: surface.card }, headerTintColor: color.ink, contentStyle: { backgroundColor: color.surface } }}>
       <Stack.Screen name="OwnerShop" component={OwnerShopScreen} />
-      <Stack.Screen name="OwnerInventory" component={OwnerInventoryScreen} options={{ headerShown: true, title: 'Inventory' }} />
+      <Stack.Screen name="OwnerInventory" component={OwnerInventoryScreen} />
+      <Stack.Screen name="OwnerInventoryPage" component={OwnerInventoryPageScreen} />
       <Stack.Screen name="OwnerBusiness" component={OwnerBusinessScreen} options={{ headerShown: true, title: 'Business center' }} />
       <Stack.Screen name="OwnerSettings" component={OwnerSettingsScreen} options={{ headerShown: true, title: 'Shop settings' }} />
       <Stack.Screen name="OwnerQrPoster" component={OwnerQrPosterScreen} options={{ headerShown: true, title: 'Shop QR poster' }} />

@@ -18,7 +18,20 @@ const ICONS = {
   calendar: require('../../../assets/owner/calendar.png'),
   cancel: require('../../../assets/owner/cancel.png'),
   chair: require('../../../assets/owner/chair.png'),
+  cart: require('../../../assets/owner/cart.png'),
   chart: require('../../../assets/owner/chart.png'),
+  check: require('../../../assets/owner/check.png'),
+  count: require('../../../assets/owner/count.png'),
+  dots: require('../../../assets/owner/dots.png'),
+  filter: require('../../../assets/owner/filter.png'),
+  gear: require('../../../assets/owner/gear.png'),
+  mic: require('../../../assets/owner/mic.png'),
+  photo: require('../../../assets/owner/photo.png'),
+  plus: require('../../../assets/owner/plus.png'),
+  scan: require('../../../assets/owner/scan.png'),
+  search: require('../../../assets/owner/search.png'),
+  transfer: require('../../../assets/owner/transfer.png'),
+  trash: require('../../../assets/owner/trash.png'),
   clock: require('../../../assets/owner/clock.png'),
   group: require('../../../assets/owner/group.png'),
   info: require('../../../assets/owner/info.png'),
@@ -203,7 +216,7 @@ export function Chips<T extends string>({ items, value, onChange }: { items: { i
 }
 
 /** A full-screen page over the dashboard for details and short forms; the phone's Back closes it. */
-export function DetailSheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
+export function DetailSheet({ visible, title, onClose, children, footer }: { visible: boolean; title: string; onClose: () => void; children: ReactNode; /** Stays in view under the scrolling part. */ footer?: ReactNode }) {
   const styles = useThemedStyles(makeStyles);
   const insets = useRealInsets();
   const { say } = useSay();
@@ -219,6 +232,7 @@ export function DetailSheet({ visible, title, onClose, children }: { visible: bo
         <ScrollView contentContainerStyle={[styles.sheetBody, { paddingBottom: insets.bottom + space[6] }]} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
+        {footer ? <View style={[styles.sheetFoot, { paddingBottom: insets.bottom + space[3] }]}>{footer}</View> : null}
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -270,6 +284,7 @@ const makeStyles = (tokens: ThemeTokens) => {
     sheetTitle: { flex: 1, fontFamily: font.displaySemiBold, fontSize: fontSize.lg, lineHeight: lineHeightFor(fontSize.lg), color: fastQue.text },
     sheetClose: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, borderWidth: 1, borderColor: fastQue.border },
     sheetCloseText: { fontSize: 16, color: fastQue.text },
+    sheetFoot: { paddingHorizontal: space[4], paddingTop: space[3], borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: fastQue.border, backgroundColor: fastQue.backgroundRaised },
     sheetBody: { padding: space[4], gap: space[3] },
   });
 };

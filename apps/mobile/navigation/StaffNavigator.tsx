@@ -1,7 +1,12 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { NavigatorScreenParams } from '@react-navigation/native';
+import { useEffect, useState } from 'react';
+import { INVENTORY_SUITE_PATHS, readsHindi, type InventoryBranchDto } from '@barbercue/shared';
 import StaffTodayScreen from '../screens/staff/StaffTodayScreen';
+import StaffInventoryStack from './StaffInventoryStack';
+import { apiFetch } from '../lib/api';
+import { hiText } from '../lib/hi-text';
 import DashboardAccountStack, { type DashboardAccountStackParamList } from './DashboardAccountStack';
 import { SalonProvider } from '../lib/salon-context';
 import { AssistantFab } from '../components/assistant/AssistantFab';
@@ -15,6 +20,8 @@ import { useThemeTokens } from '../lib/theme-mode';
 
 export type StaffTabParamList = {
   StaffTodayTab: undefined;
+  /** Only for someone who manages a shop's inventory. */
+  StaffInventoryTab: undefined;
   StaffAccountTab: NavigatorScreenParams<DashboardAccountStackParamList> | undefined;
 };
 
@@ -22,11 +29,13 @@ const Tab = createBottomTabNavigator<StaffTabParamList>();
 
 // Mounted only for an authenticated user whose roles include SALON_STAFF but not SALON_OWNER
 // (see App.tsx) — deliberately just two tabs. Staff has no shop-management surface (that stays
-// on OwnerNavigator's Dashboard/Shop tabs only), so there is nothing else to give it a tab for.
+// on OwnerNavigator's Dashboard/Shop tabs only). A shop manager also gets Inventory, when the
+// server says they may manage one; every request is checked again there.
 export default function StaffNavigator() {
   const { fastQue } = useThemeTokens();
   const unreadCount = useUnreadNotificationCount();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const manages = useManagesInventory();
   const insets = useSafeAreaInsets();
   return (
     <SalonProvider>
@@ -42,6 +51,7 @@ export default function StaffNavigator() {
         }}
       >
         <Tab.Screen name="StaffTodayTab" component={StaffTodayScreen} options={tabOptions(t.tabToday, 'today')} />
+        {manages ? <Tab.Screen name="StaffInventoryTab" component={StaffInventoryStack} options={tabOptions(readsHindi(language) ? hiText('स्टॉक') : 'Inventory', 'shop')} /> : null}
         <Tab.Screen
           name="StaffAccountTab"
           component={DashboardAccountStack}
@@ -60,6 +70,18 @@ export default function StaffNavigator() {
       <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('StaffAccountTab', { screen: 'Assistant', initial: false })} />
     </SalonProvider>
   );
+}
+
+function useManagesInventory(): boolean {
+  const [yes, setYes] = useState(false);
+  useEffect(() => {
+    let on = true;
+    apiFetch<InventoryBranchDto[]>(`${INVENTORY_SUITE_PATHS.all}/${INVENTORY_SUITE_PATHS.branches}`)
+      .then((b) => { if (on) setYes(Array.isArray(b) && b.length > 0); })
+      .catch(() => undefined);
+    return () => { on = false; };
+  }, []);
+  return yes;
 }
 
 function tabOptions(label: string, icon: TabIconName) {

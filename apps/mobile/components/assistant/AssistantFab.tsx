@@ -14,8 +14,8 @@ const POSITION_KEY = 'assistant_fab_offset_v1';
 const FAB_WIDTH = 132;
 const FAB_HEIGHT = 48;
 
-/** Routes where a floating launcher would cover the assistant itself or a full-screen task (a chat box). The owner dashboard has its own header icon. */
-const HIDDEN_ON = new Set(['OwnerDashboardTab', 'Assistant', 'OwnerConnectChat', 'Conversation', 'TimeSalon', 'TimeJoin', 'TimeBook', 'TimeTurn']);
+/** Routes where a floating launcher would cover the assistant itself or a full-screen task (a chat box). The owner dashboard and the inventory pages have their own header icon. */
+const HIDDEN_ON = new Set(['OwnerDashboardTab', 'OwnerInventory', 'OwnerInventoryPage', 'StaffInventoryTab', 'Assistant', 'OwnerConnectChat', 'Conversation', 'TimeSalon', 'TimeJoin', 'TimeBook', 'TimeTurn']);
 const TAB_BAR_HEIGHT = 60;
 
 /**

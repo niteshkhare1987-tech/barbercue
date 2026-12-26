@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 
@@ -28,20 +28,21 @@ export function useRealInsets(): EdgeInsets {
   return shell ?? insets;
 }
 
-const BrandBarActionsContext = createContext<((actions: ReactNode) => void) | null>(null);
+type ShowActions = (actions: ReactNode, centered?: boolean) => void;
+const BrandBarActionsContext = createContext<ShowActions | null>(null);
 
 /**
- * Puts buttons at the right end of the brand bar and moves the logo to the left, while the calling screen passes
- * them. Pass a memoized element, or null when the screen is not in front. The bar is dark in every theme, so the
+ * Puts buttons at the right end of the brand bar while the calling screen passes them. The logo moves to the left to
+ * make room, or stays in the middle with `centered` (one small button only). Pass a memoized element, or null when the screen is not in front. The bar is dark in every theme, so the
  * buttons must be light.
  */
-export function useBrandBarActions(actions: ReactNode): void {
+export function useBrandBarActions(actions: ReactNode, centered = false): void {
   const show = useContext(BrandBarActionsContext);
   useEffect(() => {
     if (!show || !actions) return undefined;
-    show(actions);
+    show(actions, centered);
     return () => show(null);
-  }, [show, actions]);
+  }, [show, actions, centered]);
 }
 
 /**
@@ -51,17 +52,19 @@ export function useBrandBarActions(actions: ReactNode): void {
  */
 export function BrandedShell({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
-  const [actions, setActions] = useState<ReactNode>(null);
+  const [{ actions, centered }, setBar] = useState<{ actions: ReactNode; centered: boolean }>({ actions: null, centered: false });
+  const show = useCallback<ShowActions>((next, middle = false) => setBar({ actions: next, centered: middle }), []);
+  const spread = !!actions && !centered;
   const inner = useMemo(() => ({ ...insets, top: 0 }), [insets]);
   return (
     <RealInsetsContext.Provider value={insets}>
       <View style={styles.root}>
-        <View style={[styles.bar, actions ? styles.barWithActions : null, { paddingTop: insets.top, height: insets.top + (actions ? BAR_HEIGHT_WITH_ACTIONS : BAR_HEIGHT) }]} accessibilityRole="header" accessibilityLabel="FastQue">
-          <Image source={lockupAsset} style={actions ? styles.logoWithActions : styles.logo} resizeMode="contain" accessible={false} />
-          {actions ? <View style={styles.actions}>{actions}</View> : null}
+        <View style={[styles.bar, spread ? styles.barWithActions : null, { paddingTop: insets.top, height: insets.top + (actions ? BAR_HEIGHT_WITH_ACTIONS : BAR_HEIGHT) }]} accessibilityRole="header" accessibilityLabel="FastQue">
+          <Image source={lockupAsset} style={spread ? styles.logoWithActions : styles.logo} resizeMode="contain" accessible={false} />
+          {actions ? <View style={[styles.actions, centered && [styles.corner, { top: insets.top, height: BAR_HEIGHT_WITH_ACTIONS }]]}>{actions}</View> : null}
         </View>
         <SafeAreaInsetsContext.Provider value={inner}>
-          <BrandBarActionsContext.Provider value={setActions}>
+          <BrandBarActionsContext.Provider value={show}>
             <View style={styles.body}>{children}</View>
           </BrandBarActionsContext.Provider>
         </SafeAreaInsetsContext.Provider>
@@ -75,6 +78,7 @@ const styles = StyleSheet.create({
     bar: { alignItems: 'center', justifyContent: 'center', backgroundColor: BAR_COLOR, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(255,255,255,0.10)' },
     barWithActions: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 8, paddingRight: 10 },
     actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+    corner: { position: 'absolute', right: 10 },
     logo: { height: LOGO_HEIGHT, width: LOGO_HEIGHT * LOCKUP_ASPECT_RATIO },
     logoWithActions: { height: LOGO_HEIGHT_WITH_ACTIONS, width: LOGO_HEIGHT_WITH_ACTIONS * LOCKUP_ASPECT_RATIO },
     body: { flex: 1 },

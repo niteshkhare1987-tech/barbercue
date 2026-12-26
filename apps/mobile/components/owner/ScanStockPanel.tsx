@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
@@ -33,7 +33,7 @@ import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
  */
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message || fallback : fallback);
 const num = (text: string) => (text.trim() === '' ? null : Number(text.trim().replace(/[₹,\s]/g, '')));
-const SHELF: Record<StockUsage, string> = { PROFESSIONAL: 'Used on services', RETAIL: 'Sold to customers' };
+const SHELF: Record<StockUsage, string> = { PROFESSIONAL: 'Used on services', RETAIL: 'Sold to customers', BOTH: 'Used and sold' };
 const linkedText = (name: string) => `Barcode linked to "${name}". Scans now find it — add stock below.`;
 type Lookup = CatalogLookupResultDto & { hint?: 'UPC_E' };
 
@@ -64,10 +64,10 @@ async function linkBarcode(salonId: string, inventoryProductId: string, globalPr
   await apiFetch<InventoryProductDto>(`${inventoryBase(salonId)}/${INVENTORY_PATHS.products}/${inventoryProductId}/${CATALOG_PATHS.linkCatalog}`, { method: 'POST', body: JSON.stringify({ globalProductId }) });
 }
 
-export function ScanStockPanel({ salonId }: { salonId: string }) {
+export function ScanStockPanel({ salonId, initialCode }: { salonId: string; /** Already scanned elsewhere: looked up straight away. */ initialCode?: string }) {
   const styles = useThemedStyles(makeStyles);
   const base = inventoryBase(salonId);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(initialCode ?? '');
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +90,8 @@ export function ScanStockPanel({ salonId }: { salonId: string }) {
       setBusy(false);
     }
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (initialCode) void find(initialCode); }, [initialCode]);
   const refresh = async (message: { done?: string; error?: string }) => {
     if (!lookup) return;
     await find(lookup.barcode.display, lookup.hint);

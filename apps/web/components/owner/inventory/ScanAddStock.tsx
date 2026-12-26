@@ -29,7 +29,7 @@ type Lookup = CatalogLookupResultDto & { hint?: "UPC_E" };
 
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message || fallback : fallback);
 const num = (text: string) => (text.trim() === "" ? null : Number(text.trim().replace(/[₹,\s]/g, "")));
-const SHELF_LABEL: Record<StockUsage, string> = { PROFESSIONAL: "Used on services", RETAIL: "Sold to customers" };
+const SHELF_LABEL: Record<StockUsage, string> = { PROFESSIONAL: "Used on services", RETAIL: "Sold to customers", BOTH: "Used and sold" };
 
 /**
  * Inventory Phase 1: Scan / Add stock. Scan (camera, photo, USB scanner or typing) → look the

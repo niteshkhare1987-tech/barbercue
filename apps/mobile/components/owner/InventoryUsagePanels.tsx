@@ -25,7 +25,7 @@ import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
  * recorded, record a missed visit, or correct a mistake by putting the stock back with a reason).
  */
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message || fallback : fallback);
-const RECIPE_UNITS: readonly InventoryUnit[] = ['MILLILITER', 'LITER', 'GRAM', 'KILOGRAM', 'EACH', 'PACK', 'BOX'];
+const RECIPE_UNITS: readonly InventoryUnit[] = ['MILLILITER', 'LITER', 'GRAM', 'KILOGRAM', 'EACH', 'PACK', 'BOX', 'BOTTLE', 'TUBE', 'KIT'];
 type Line = { inventoryCategoryId: string; quantity: string; unit: InventoryUnit; defaultProductId: string; autoDeduct: boolean };
 
 function useResource<T>(path: string) {
