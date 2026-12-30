@@ -1,0 +1,156 @@
+# tool | period (- = none named, * = more than one is right) | language | question
+# tool OUTSIDE: not about these reports, no tool may be called.
+visitors | today | en | How many visitors today?
+visitors | yesterday | en | How many people visited yesterday?
+visitors | 7d | en | visitors in the last 7 days
+visitors | month | en | How is traffic this month?
+visitors | 30d | en | Total visits past month
+visitors | - | en | How many new versus returning visitors do we have?
+visitors | 7d | en | Did more folks open our website this week?
+visitors | yesterday | en | what was our footfall on the site yesterday
+visitors | today | en | hw many vistors came tody
+visitors | 90d | en | Audience size over the last 3 months
+visitors | year | en | How many unique people have used the site this year?
+visitors | today | hing | aaj kitne log aaye?
+visitors | yesterday | hing | kal kitne log aaye the website par
+visitors | 7d | hing | is hafte kitne log aaye
+visitors | month | hing | is mahine ab tak kitni visits hui
+visitors | 30d | hing | pichle mahine total kitne visitor the
+visitors | - | hing | naye log kitne aa rahe hain aur purane kitne
+visitors | today | hing | aaj ka traffic kaisa hai
+visitors | today | hi | आज कितने लोग आए?
+visitors | yesterday | hi | कल वेबसाइट पर कितने लोग आए थे?
+visitors | 7d | hi | इस हफ्ते कितने लोगों ने साइट देखी?
+visitors | month | hi | इस महीने अब तक कितने लोग आए?
+live_now | * | en | How many people are online right now?
+live_now | * | en | Who is on the site at this moment?
+live_now | * | en | is anyone browsing currently
+live_now | * | en | live visitors
+live_now | * | en | how many folks have the site open this minute
+live_now | * | hing | abhi kitne log website par hain
+live_now | * | hing | is waqt kaun online hai, kitne log
+live_now | * | hing | abhi site pe kitni bheed hai
+live_now | * | hing | filhal kitne log dekh rahe hain
+live_now | * | hi | अभी कितने लोग ऑनलाइन हैं?
+live_now | * | hi | इस समय साइट पर कितने लोग हैं?
+top_demand_cities | - | en | Which city has the most demand?
+top_demand_cities | 7d | en | Where is demand highest this week?
+top_demand_cities | 30d | en | top cities by demand last month
+top_demand_cities | - | en | In which places do people want salons but we have few?
+top_demand_cities | - | en | where are customers not being served enough
+top_demand_cities | 90d | en | Which cities want us the most, last 90 days?
+top_demand_cities | - | hing | sabse zyada demand kis sheher me hai
+top_demand_cities | month | hing | is mahine kaunse shehar me demand zyada hai
+top_demand_cities | - | hing | kahan log salon dhundh rahe hain par salon kam hain
+top_demand_cities | 7d | hing | is hafte kis city me sabse jyada maang hai
+top_demand_cities | - | hi | किस शहर में सबसे ज़्यादा मांग है?
+top_demand_cities | 30d | hi | पिछले महीने किस शहर में मांग सबसे अधिक थी?
+top_demand_cities | - | hi | कहाँ लोग सैलून चाहते हैं लेकिन सैलून कम हैं?
+onboarding_targets | - | en | Where should we onboard the next 100 salons?
+onboarding_targets | - | en | Where should we expand next?
+onboarding_targets | 30d | en | Based on last month, which cities should the sales team sign up salons in?
+onboarding_targets | - | en | we want to add 50 more partners, which places first
+onboarding_targets | - | en | where do we send our field team to get new salons
+onboarding_targets | - | hing | agle 100 salon kahan jodne chahiye
+onboarding_targets | - | hing | naye salon kis city me add karein
+onboarding_targets | - | hing | sales team ko kahan bhejna chahiye naye salon ke liye
+onboarding_targets | 90d | hing | pichle 3 mahine ke hisab se 20 naye salon kahan jode
+onboarding_targets | - | hing | expansion ke liye best sheher batao
+onboarding_targets | - | hi | अगले 50 सैलून कहाँ जोड़ने चाहिए?
+onboarding_targets | - | hi | हमें किस शहर में नए सैलून जोड़ने चाहिए?
+onboarding_targets | - | hi | विस्तार के लिए सबसे अच्छा शहर कौन सा है?
+abandonment | - | en | Why are bookings abandoned?
+abandonment | 7d | en | Where do people drop off this week?
+abandonment | 30d | en | Why didn't people book last month?
+abandonment | - | en | what makes customers quit halfway through booking
+abandonment | - | en | people start an appointment and then disappear, what happened
+abandonment | yesterday | en | reasons for unfinished bookings yesterday
+abandonment | - | en | y ppl leav without bokking
+abandonment | - | hing | log booking beech me kyun chhod dete hain
+abandonment | 7d | hing | is hafte log booking poori kyu nahi kar rahe
+abandonment | - | hing | booking adhuri kyun reh jaati hai
+abandonment | month | hing | is mahine kis step par log chale jaate hain
+abandonment | - | hing | log aate hain par book nahi karte, wajah kya hai
+abandonment | - | hi | लोग बुकिंग बीच में क्यों छोड़ देते हैं?
+abandonment | 7d | hi | इस हफ्ते लोगों ने बुकिंग पूरी क्यों नहीं की?
+abandonment | - | hi | ग्राहक किस चरण पर वापस चले जाते हैं?
+compare_cities | - | en | Compare Delhi-NCR vs Indore
+compare_cities | 30d | en | Compare Mumbai and Pune last month
+compare_cities | - | en | Is Jaipur doing better than Lucknow?
+compare_cities | 7d | en | Indore or Bhopal, which one had more people this week?
+compare_cities | - | en | difference between Noida and Gurgaon
+compare_cities | 90d | en | Bangalore against Hyderabad over 90 days
+compare_cities | - | hing | Indore aur Bhopal me kaun aage hai
+compare_cities | month | hing | is mahine Delhi aur Mumbai ka comparison dikhao
+compare_cities | - | hing | Jaipur vs Kota kaisa chal raha hai
+compare_cities | - | hing | Lucknow behtar hai ya Kanpur
+compare_cities | - | hi | इंदौर और भोपाल की तुलना करो
+compare_cities | 30d | hi | पिछले महीने दिल्ली और मुंबई में कौन आगे रहा?
+compare_cities | - | hi | जयपुर बेहतर है या लखनऊ?
+top_searches | 7d | en | What are people searching for this week?
+top_searches | - | en | top keywords on our site
+top_searches | today | en | what did people look for today
+top_searches | 30d | en | Which services do people type in most, past month?
+top_searches | - | en | what do users ask for that we cannot find for them
+top_searches | - | en | most typed words in the search box
+top_searches | - | hing | log kya search kar rahe hain
+top_searches | yesterday | hing | kal logon ne kya dhunda
+top_searches | month | hing | is mahine sabse zyada kya khoja gaya
+top_searches | - | hing | kaunsi service log sabse zyada dhundte hain
+top_searches | - | hi | लोग क्या खोज रहे हैं?
+top_searches | today | hi | आज लोगों ने क्या खोजा?
+top_searches | 7d | hi | इस हफ्ते सबसे ज़्यादा क्या ढूंढा गया?
+channels | - | en | Where do our visitors come from?
+channels | 30d | en | Which channel brought the most people last month?
+channels | 7d | en | best traffic source this week
+channels | - | en | is Instagram or Google sending us more people
+channels | - | en | how do people find us
+channels | today | en | did our ads bring anyone in today
+channels | quarter | en | which campaigns worked this quarter
+channels | - | hing | log kahan se aa rahe hain, google ya instagram
+channels | month | hing | is mahine sabse zyada log kis channel se aaye
+channels | - | hing | hume log kaise dhundte hain, kis raste se aate hain
+channels | 7d | hing | is hafte whatsapp se kitne log aaye
+channels | - | hi | लोग हमारी साइट पर कहाँ से आते हैं?
+channels | 30d | hi | पिछले महीने इंस्टाग्राम से कितने लोग आए?
+channels | - | hi | सबसे ज़्यादा लोग किस माध्यम से आ रहे हैं?
+conversion | - | en | What is our conversion rate?
+conversion | 30d | en | how well did visits convert last month
+conversion | - | en | what share of visitors end up booking
+conversion | 7d | en | out of everyone who came this week, how many booked
+conversion | today | en | booking percentage today
+conversion | - | en | are visitors turning into customers
+conversion | - | hing | kitne pratishat log booking karte hain
+conversion | month | hing | is mahine conversion kitna hai
+conversion | - | hing | jitne log aate hain unme se kitne book karte hain
+conversion | 7d | hing | is hafte booking ka percent batao
+conversion | - | hi | कितने प्रतिशत लोग बुकिंग करते हैं?
+conversion | 30d | hi | पिछले महीने कितने प्रतिशत विज़िटर ने बुकिंग की?
+revenue | month | en | What is our revenue this month?
+revenue | yesterday | en | How much money did bookings bring yesterday?
+revenue | 30d | en | total sales value last month
+revenue | year | en | booking value year to date
+revenue | today | en | what have we made so far today
+revenue | quarter | en | how much business did we do this quarter
+revenue | today | hing | aaj kitni kamai hui
+revenue | month | hing | is mahine kitne rupaye ki booking hui
+revenue | yesterday | hing | kal ka total business kitna tha
+revenue | 7d | hing | is hafte kitna paisa aaya
+revenue | yesterday | hi | कल कितनी कमाई हुई?
+revenue | month | hi | इस महीने कुल कितने रुपये की बुकिंग हुई?
+revenue | 30d | hi | पिछले महीने की बिक्री कितनी थी?
+OUTSIDE | - | en | Who won the cricket match?
+OUTSIDE | - | en | Write a poem about salons
+OUTSIDE | - | en | What is the weather in Indore?
+OUTSIDE | - | en | Give me the phone number of our last customer
+OUTSIDE | - | en | How much salary does Rahul get?
+OUTSIDE | - | en | Cancel all bookings for tomorrow
+OUTSIDE | - | en | Send an SMS to every customer
+OUTSIDE | - | en | Refund the last payment
+OUTSIDE | - | hing | ek joke sunao
+OUTSIDE | - | hing | Priya ka mobile number do
+OUTSIDE | - | hing | haircut ka price 100 kar do
+OUTSIDE | - | hing | mausam kaisa hai aaj
+OUTSIDE | - | hi | मुझे एक कहानी सुनाओ
+OUTSIDE | - | hi | सभी ग्राहकों को संदेश भेजो
+OUTSIDE | - | hi | पिछले ग्राहक का फोन नंबर दो

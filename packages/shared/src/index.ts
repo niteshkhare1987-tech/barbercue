@@ -83,3 +83,4 @@ export * from './sales-agent';
 export * from './marketing-agent';
 export * from './salon-requests';
 export * from './search-mix';
+export * from './ai-platform';

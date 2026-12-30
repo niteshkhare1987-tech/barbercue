@@ -67,6 +67,7 @@ import { ConnectModule } from './connect/connect.module';
 import { ConciergeModule } from './concierge/concierge.module';
 import { SalesAgentModule } from './sales-agent/sales-agent.module';
 import { MarketingAgentModule } from './marketing-agent/marketing-agent.module';
+import { AiPlatformModule } from './ai-platform/ai-platform.module';
 import { PayModule } from './pay/pay.module';
 import { TipsModule } from './tips/tips.module';
 import { ProfessionalCommitmentsModule } from './common/professional-commitments/professional-commitments.module';
@@ -155,6 +156,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     ConciergeModule,
     SalesAgentModule,
     MarketingAgentModule,
+    AiPlatformModule,
     // FastQue Pay: central payments (Razorpay test mode only), off unless PAY_ENABLED=true.
     PayModule,
     // FastQue Digital Tips, off unless TIPS_ENABLED=true (docs/tips/).

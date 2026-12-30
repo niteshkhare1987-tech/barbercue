@@ -13791,3 +13791,84 @@ model SrCall {
   @@index([requestId])
   @@map("sr_calls")
 }
+
+// ---------- AI platform (docs/ai-platform/README.md) ----------
+
+/// Switch and limits of one agent. The row "*" holds the limits of all agents together.
+model AiAgentSetting {
+  agentId         String   @id @db.VarChar(60)
+  mode            String   @default("OFF") @db.VarChar(10)
+  model           String?  @db.VarChar(80)
+  dailyMicroUsd   BigInt
+  monthlyMicroUsd BigInt
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("ai_agent_settings")
+}
+
+model AiRun {
+  id            String    @id @default(uuid()) @db.Uuid
+  agentId       String    @db.VarChar(60)
+  agentVersion  String    @db.VarChar(20)
+  promptVersion String    @db.VarChar(20)
+  mode          String    @db.VarChar(10)
+  salonId       String?
+  actorUserId   String?
+  status        String    @default("RUNNING") @db.VarChar(10)
+  /// What came of it, e.g. same_report. Never the question or the answer.
+  outcome       String?   @db.VarChar(40)
+  errorCode     String?   @db.VarChar(60)
+  startedAt     DateTime  @default(now()) @db.Timestamptz(6)
+  finishedAt    DateTime? @db.Timestamptz(6)
+  durationMs    Int?
+
+  usage AiUsage[]
+  tools AiToolCall[]
+
+  @@index([agentId, startedAt])
+  @@index([startedAt])
+  @@map("ai_runs")
+}
+
+/// Money. countedMicroUsd is what limits see: the worst case while reserved, the real cost afterwards.
+model AiUsage {
+  id               String    @id @default(uuid()) @db.Uuid
+  runId            String?   @db.Uuid
+  run              AiRun?    @relation(fields: [runId], references: [id], onDelete: SetNull)
+  agentId          String    @db.VarChar(60)
+  salonId          String?
+  provider         String    @db.VarChar(40)
+  model            String    @db.VarChar(80)
+  state            String    @default("RESERVED") @db.VarChar(10)
+  reservedMicroUsd BigInt
+  countedMicroUsd  BigInt
+  /// false: the provider did not report usage, so the worst case stays counted.
+  measured         Boolean   @default(false)
+  inputTokens      Int       @default(0)
+  outputTokens     Int       @default(0)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  settledAt        DateTime? @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([agentId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([runId])
+  @@map("ai_usage")
+}
+
+model AiToolCall {
+  id         String   @id @default(uuid()) @db.Uuid
+  runId      String   @db.Uuid
+  run        AiRun    @relation(fields: [runId], references: [id], onDelete: Cascade)
+  seq        Int
+  tool       String   @db.VarChar(60)
+  /// OK or a fixed refusal code.
+  result     String   @db.VarChar(20)
+  inputHash  String   @db.VarChar(64)
+  durationMs Int
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([runId, seq])
+  @@map("ai_tool_calls")
+}

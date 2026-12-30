@@ -1,0 +1,100 @@
+name: FastQue AI Hub Certification
+
+# AI platform and AI Hub (docs/ai-platform/): cost ledger, permits, switches and one Mastra agent, against the
+# real AppModule on disposable PostgreSQL 17. The model is a stand-in: nothing is sent and nothing is paid.
+on:
+  pull_request:
+    paths:
+      - "apps/backend/prisma/**"
+      - "apps/backend/src/ai-platform/**"
+      - "apps/backend/src/visitor-intel/**"
+      - "apps/backend/test/ai-platform.e2e-spec.ts"
+      - "packages/shared/src/ai-platform.ts"
+      - "services/ai-hub/**"
+      - "docs/ai-platform/rollback.sql"
+      - ".github/workflows/ai-hub-certification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-hub-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hub:
+    name: AI Hub - types, safety, limits, licences
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/ai-hub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  backend:
+    name: AI platform - migration chain, rollback, e2e with the real hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: ai_hub_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ai_hub_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/ai_hub_ci?schema=public
+      NODE_ENV: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build shared contracts and the hub
+        run: |
+          npm run build:shared
+          cd services/ai-hub && npm ci && npm run build
+      - name: Generate Prisma client and type-check the backend
+        run: |
+          npm run prisma:generate --workspace=@barbercue/backend
+          npm run typecheck --workspace=@barbercue/backend
+      - name: Unit and contract tests
+        working-directory: apps/backend
+        run: npx jest --runInBand --ci src/ai-platform
+      - name: Apply complete migration chain to disposable PostgreSQL
+        working-directory: apps/backend
+        run: bash scripts/verify-migration-chain.sh
+      - name: Roll back and apply again
+        working-directory: apps/backend
+        run: |
+          psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f ../../docs/ai-platform/rollback.sql
+          npx prisma migrate deploy
+      - name: Visitor Intelligence still works as before
+        working-directory: apps/backend
+        run: VI_TEST_DATABASE_URL="$DATABASE_URL" npx jest --runInBand --ci --forceExit src/visitor-intel
+      - name: End to end (real application, real hub, stand-in model)
+        working-directory: apps/backend
+        run: |
+          export JWT_ACCESS_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          export OTP_HASH_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          export TOTP_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          npx jest --config ./test/jest-e2e.json --runInBand --ci --forceExit test/ai-platform.e2e-spec.ts

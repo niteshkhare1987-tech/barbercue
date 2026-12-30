@@ -1,0 +1,31 @@
+{
+  "name": "@fastque/ai-hub",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "description": "Private service that runs FastQue's Mastra agents. No public address, no business database.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "3.0.150",
+    "@ai-sdk/google": "3.0.156",
+    "@ai-sdk/openai-compatible": "2.0.96",
+    "@hono/node-server": "2.2.0",
+    "@mastra/core": "1.91.0",
+    "hono": "5.0.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

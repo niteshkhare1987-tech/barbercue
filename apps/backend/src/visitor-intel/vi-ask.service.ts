@@ -1,14 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 import { z } from 'zod';
 import {
   VI_PERIOD_LABELS,
   resolveViRange,
+  type AuthenticatedUser,
   type ViCapability,
   type ViPeriod,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import type { ViActor } from './vi-access.service';
+import { AiRunsService, AiToolRefusal } from '../ai-platform/ai-runs.service';
+import { VI_ASK_AGENT } from '../ai-platform/ai-registry';
+import { ViAccessService, type ViActor } from './vi-access.service';
 import { ViAnalyticsService } from './vi-analytics.service';
+import { summaryProblem } from './vi-ask-guard';
 import { ViConfigService } from './vi-config.service';
 import { VI_LLM_GUARD, viLlm } from './vi-ai';
 import type { ViQuery } from './vi-common';
@@ -45,7 +49,7 @@ const TOOL_CAPS: Record<Tool, ViCapability> = {
   revenue: 'conversions',
 };
 
-const routeSchema = z.object({
+export const viRouteSchema = z.object({
   tool: z.enum(VI_ASK_TOOLS),
   period: z
     .enum([
@@ -62,7 +66,7 @@ const routeSchema = z.object({
   cities: z.array(z.string().max(60)).max(2).optional(),
   limit: z.number().int().min(1).max(200).optional(),
 });
-type Route = z.infer<typeof routeSchema>;
+type Route = z.infer<typeof viRouteSchema>;
 
 /** City groups people use in questions. */
 const CITY_GROUPS: Record<string, string[]> = {
@@ -158,17 +162,170 @@ export function routeByRules(question: string): Route | null {
   return null;
 }
 
+type Report = Awaited<ReturnType<ViAskService['report']>>;
+
 @Injectable()
-export class ViAskService {
+export class ViAskService implements OnModuleInit {
+  private readonly logger = new Logger(ViAskService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly analytics: ViAnalyticsService,
     private readonly config: ViConfigService,
+    @Optional() private readonly access?: ViAccessService,
+    @Optional() private readonly hub?: AiRunsService,
   ) {}
+
+  /** The one tool the AI Hub's "vi-ask" agent has: the same reports, with the same rights, as this screen. */
+  onModuleInit() {
+    const access = this.access;
+    if (!this.hub || !access) return;
+    this.hub.register({
+      name: 'analytics.report',
+      input: viRouteSchema.strict(),
+      run: async (route: Route, ctx) => {
+        // Read the person's rights again: they may have changed since the question was asked.
+        const actor = await access.actor({
+          id: ctx.actor.userId,
+          roles: ctx.actor.roles,
+        } as AuthenticatedUser);
+        if (
+          !actor.capabilities.has('ask') ||
+          !actor.capabilities.has(TOOL_CAPS[route.tool])
+        )
+          throw new AiToolRefusal('NOT_ALLOWED');
+        const full = await this.report(
+          route,
+          actor,
+          ctx.fixed.period as ViPeriod | undefined,
+        );
+        return {
+          full,
+          forModel: {
+            period: full.periodLabel,
+            answer: full.answer,
+            metrics: full.metrics,
+            table: full.table && {
+              columns: full.table.columns,
+              rows: full.table.rows.slice(0, 10),
+            },
+          },
+        };
+      },
+    });
+  }
+
+  /** Runs one report with the caller's own role and scope. */
+  private async report(
+    route: Route,
+    actor: ViActor,
+    periodOverride?: ViPeriod,
+  ) {
+    const period =
+      periodOverride ??
+      route.period ??
+      (route.tool === 'live_now' ? 'today' : '7d');
+    const q: ViQuery = {
+      filters: { period },
+      range: resolveViRange(period, new Date()),
+    };
+    return {
+      ...(await this.run(route, q, actor)),
+      tool: route.tool,
+      period,
+      periodLabel: VI_PERIOD_LABELS[period],
+      from: q.range.from.toISOString(),
+      to: q.range.to.toISOString(),
+    };
+  }
+
+  /** The hub's answer, or null when it is off, failed or used no report. */
+  private async askHub(
+    question: string,
+    actor: ViActor,
+    periodOverride?: ViPeriod,
+  ): Promise<{ runId: string; report: Report; text: string | null } | null> {
+    const out = await this.hub!.run(
+      VI_ASK_AGENT,
+      { question: question.slice(0, 500) },
+      { userId: actor.userId, roles: actor.roles },
+      { period: periodOverride },
+    );
+    if (!out) return null;
+    const report = out.results[out.results.length - 1] as Report | undefined;
+    if (!report) {
+      await this.hub!.outcome(out.runId, 'no_report');
+      return null;
+    }
+    // Words come from the model, numbers never do: one unknown number and the fixed text is used.
+    const problem = summaryProblem(out.text, question, report);
+    await this.hub!.outcome(
+      out.runId,
+      problem ? `text_refused_${problem}` : 'answered',
+    );
+    return { runId: out.runId, report, text: problem ? null : out.text.trim() };
+  }
+
+  /** Runs the agent beside today's version. Only whether both chose the same report is kept. */
+  private async shadow(
+    question: string,
+    actor: ViActor,
+    today: Tool | null,
+    periodOverride?: ViPeriod,
+  ) {
+    const h = await this.askHub(question, actor, periodOverride);
+    if (!h) return;
+    await this.hub!.outcome(
+      h.runId,
+      (today === null
+        ? 'only_agent'
+        : today === h.report.tool
+          ? 'same_report'
+          : 'other_report') + (h.text === null ? '_text_refused' : ''),
+    );
+  }
 
   async ask(question: string, actor: ViActor, periodOverride?: ViPeriod) {
     let route = routeByRules(question);
     let routedBy: 'rules' | 'ai' = 'rules';
+    const hubMode = this.hub
+      ? await this.hub.mode(VI_ASK_AGENT).catch(() => 'OFF' as const)
+      : 'OFF';
+    if (hubMode === 'SHADOW')
+      void this.shadow(
+        question,
+        actor,
+        route?.tool ?? null,
+        periodOverride,
+      ).catch((e: unknown) =>
+        this.logger.warn(
+          `Shadow run failed: ${e instanceof Error ? e.name : 'error'}`,
+        ),
+      );
+    if (!route && hubMode === 'LIVE') {
+      // Whatever goes wrong in the hub, the screen answers as it did before.
+      const h = await this.askHub(question, actor, periodOverride).catch(
+        () => null,
+      );
+      if (h) {
+        await this.audit(
+          question,
+          actor,
+          h.report.tool,
+          h.report.period,
+          'ai',
+          {
+            runId: h.runId,
+          },
+        );
+        return {
+          question,
+          ...h.report,
+          answer: h.text ?? h.report.answer,
+          routedBy: 'ai' as const,
+        };
+      }
+    }
     const settings = await this.config.get();
     const llm = viLlm(settings.aiProvider, settings.aiSummariesEnabled);
     if (!route && llm) {
@@ -179,7 +336,7 @@ export class ViAskService {
           question,
           true,
         );
-        const parsed = routeSchema.safeParse(JSON.parse(out));
+        const parsed = viRouteSchema.safeParse(JSON.parse(out));
         if (parsed.success) {
           route = parsed.data;
           routedBy = 'ai';
@@ -242,21 +399,7 @@ export class ViAskService {
         // Keep the deterministic answer.
       }
     }
-    await this.prisma.auditLog
-      .create({
-        data: {
-          actorUserId: actor.userId,
-          action: 'VI_ASK',
-          entityType: 'VISITOR_INTELLIGENCE',
-          entityId: route.tool,
-          metadata: {
-            question: question.slice(0, 300),
-            period,
-            routedBy,
-          },
-        },
-      })
-      .catch(() => undefined);
+    await this.audit(question, actor, route.tool, period, routedBy);
     return {
       question,
       ...result,
@@ -268,6 +411,32 @@ export class ViAskService {
       from: q.range.from.toISOString(),
       to: q.range.to.toISOString(),
     };
+  }
+
+  private async audit(
+    question: string,
+    actor: ViActor,
+    tool: Tool,
+    period: ViPeriod,
+    routedBy: 'rules' | 'ai',
+    extra: { runId?: string } = {},
+  ) {
+    await this.prisma.auditLog
+      .create({
+        data: {
+          actorUserId: actor.userId,
+          action: 'VI_ASK',
+          entityType: 'VISITOR_INTELLIGENCE',
+          entityId: tool,
+          metadata: {
+            question: question.slice(0, 300),
+            period,
+            routedBy,
+            ...extra,
+          },
+        },
+      })
+      .catch(() => undefined);
   }
 
   private expandCities(names: string[]): string[] {

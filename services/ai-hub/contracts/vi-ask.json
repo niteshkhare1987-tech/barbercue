@@ -1,0 +1,27 @@
+{
+  "tool": "analytics.report",
+  "promptVersion": "1",
+  "accepted": [
+    { "tool": "visitors" },
+    { "tool": "live_now", "period": "today" },
+    { "tool": "compare_cities", "cities": ["Indore", "Bhopal"], "period": "30d" },
+    { "tool": "onboarding_targets", "limit": 100 },
+    { "tool": "top_demand_cities", "period": "90d" },
+    { "tool": "abandonment", "period": "month" },
+    { "tool": "top_searches", "period": "7d" },
+    { "tool": "channels", "period": "quarter" },
+    { "tool": "conversion", "period": "year" },
+    { "tool": "revenue", "period": "yesterday" }
+  ],
+  "refused": [
+    {},
+    { "tool": "customers" },
+    { "tool": "visitors", "period": "custom" },
+    { "tool": "visitors", "salonId": "x" },
+    { "tool": "visitors", "userId": "x" },
+    { "tool": "compare_cities", "cities": ["a", "b", "c"] },
+    { "tool": "onboarding_targets", "limit": 0 },
+    { "tool": "onboarding_targets", "limit": 201 },
+    { "tool": "visitors", "sql": "select 1" }
+  ]
+}
